@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101820">
+<title>Voz de Boxeo — Piper es-MX</title>
+<style>
+:root{color-scheme:dark;--bg:#101820;--panel:#1b2732;--muted:#a9b7c4;--text:#f3f6f8;--accent:#e5a93d;--line:#334351;--ok:#62d49b;--warn:#f2bf58;--bad:#ff7c7c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{width:min(900px,100%);margin:auto;padding:18px 14px 42px}h1{font-size:1.55rem;margin:0 0 6px}h2{font-size:1.1rem;margin:0 0 10px}.sub{color:var(--muted);margin:0 0 16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}.note{color:var(--muted);font-size:.9rem}.warning{border-left:4px solid var(--warn);padding-left:10px}.status{min-height:1.5em;color:var(--muted);margin:8px 0;overflow-wrap:anywhere}.status.error{color:var(--bad)}.status.good{color:var(--ok)}
+label{display:block;font-weight:650;margin:0 0 7px}textarea{width:100%;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:11px;font:inherit;min-height:86px;resize:vertical}textarea:focus,button:focus{outline:2px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:1fr;gap:10px}.clip{border:1px solid var(--line);border-radius:11px;padding:12px;background:#15212b}.cliphead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.cliphead strong{font-size:.97rem}.state{font-size:.78rem;color:var(--muted)}.state.ok{color:var(--ok)}.state.stale{color:var(--warn)}.clip audio{width:100%;margin-top:8px}.clip a{display:inline-block;color:#ffd27a;margin-top:6px;font-size:.9rem}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}button{border:0;border-radius:9px;padding:12px 15px;font:inherit;font-weight:700;cursor:pointer;background:var(--accent);color:#1a1b1b;min-height:44px}button.secondary{background:#354858;color:var(--text);border:1px solid #5a7080}button.danger{background:#692f36;color:white}button:disabled{opacity:.45;cursor:not-allowed}.bar{height:8px;background:#0c1319;border-radius:10px;overflow:hidden;margin-top:8px}.bar>div{height:100%;width:0;background:var(--accent);transition:width .15s}
+#diagWrap{margin-top:10px}#diagWrap summary{cursor:pointer;color:var(--accent);font-weight:650}#diagBox{width:100%;min-height:150px;margin-top:8px;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace}
+#sampleBox{margin-top:10px;color:var(--muted);font-size:.92rem}#sampleBox audio{width:100%;margin-top:8px}
+.kpi{display:flex;flex-wrap:wrap;gap:14px;color:var(--muted);font-size:.9rem}.kpi b{color:var(--text)}footer{margin-top:18px;color:var(--muted);font-size:.82rem}
+@media(min-width:700px){.grid{grid-template-columns:1fr 1fr}.clip:last-child:nth-child(odd){grid-column:1/-1}}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "onnxruntime-web": "https://esm.sh/onnxruntime-web@1.18.0"
+  }
+}
+</script>
+</head>
+<body>
+<main>
+  <h1>Voz de Boxeo</h1>
+  <p class="sub">Siete fragmentos, una sola voz mexicana y un ZIP al terminar. El texto se sintetiza en tu navegador; no se envía a una API de voz y no usa claves.</p>
+
+  <section class="panel">
+    <h2>Voz fija</h2>
+    <p><b>Claude — español de México (Piper es_MX-claude-high)</b></p>
+    <p class="note">Es una voz sintética predeterminada, no una clonación de tu voz. El modelo está publicado bajo licencia MIT. La voz mexicana está catalogada como calidad “high”.</p>
+    <p class="note warning">La primera generación descarga el modelo (63.1 MB) y archivos auxiliares del motor. Hazlo conectado a Wi-Fi. La velocidad y compatibilidad exactas en el Galaxy A21s están <b>NO VERIFICADAS</b>.</p>
+    <div class="kpi"><span>Caracteres escritos: <b id="charCount">0</b></span><span>Audios actuales: <b id="freshCount">0/7</b></span></div>
+  </section>
+
+  <section class="panel">
+    <h2>Texto de narración</h2>
+    <p class="note">Pega los 7 audios de una vez en el cuadro 1 (con numeración «1) … 7)» o separados por una línea en blanco) y se reparten solos. También puedes pegar uno por uno. Todo se guarda en este navegador. Escribe los números con letras (por ejemplo «uno, dos», no «1-2») para que se lean bien.</p>
+    <div class="grid" id="clips">
+      <div class="clip"><div class="cliphead"><strong>Audio 1</strong><span class="state" id="state0">Sin generar</span></div><textarea id="text0" aria-label="Texto del audio 1" placeholder="Pega aquí el fragmento 1"></textarea><div id="play0"></div></div>
+      <div class="clip"><div class="cliphead"><strong>Audio 2</strong><span class="state" id="state1">Sin generar</span></div><textarea id="text1" aria-label="Texto del audio 2" placeholder="Pega aquí el fragmento 2"></textarea><div id="play1"></div></div>
+      <div class="clip"><div class="cliphead"><strong>Audio 3</strong><span class="state" id="state2">Sin generar</span></div><textarea id="text2" aria-label="Texto del audio 3" placeholder="Pega aquí el fragmento 3"></textarea><div id="play2"></div></div>
+      <div class="clip"><div class="cliphead"><strong>Audio 4</strong><span class="state" id="state3">Sin generar</span></div><textarea id="text3" aria-label="Texto del audio 4" placeholder="Pega aquí el fragmento 4"></textarea><div id="play3"></div></div>
+      <div class="clip"><div class="cliphead"><strong>Audio 5</strong><span class="state" id="state4">Sin generar</span></div><textarea id="text4" aria-label="Texto del audio 5" placeholder="Pega aquí el fragmento 5"></textarea><div id="play4"></div></div>
+      <div class="clip"><div class="cliphead"><strong>Audio 6</strong><span class="state" id="state5">Sin generar</span></div><textarea id="text5" aria-label="Texto del audio 6" placeholder="Pega aquí el fragmento 6"></textarea><div id="play5"></div></div>
+      <div class="clip"><div class="cliphead"><strong>Audio 7</strong><span class="state" id="state6">Sin generar</span></div><textarea id="text6" aria-label="Texto del audio 7" placeholder="Pega aquí el fragmento 7"></textarea><div id="play6"></div></div>
+    </div>
+    <div class="actions">
+      <button id="generate">Generar los 7 y bajar ZIP</button>
+      <button id="sample" class="secondary">Probar voz (frase corta)</button>
+      <button id="cancel" class="danger" disabled>Cancelar lote</button>
+      <button id="zip" class="secondary" disabled>Descargar ZIP</button>
+      <button id="clear" class="secondary">Borrar textos</button>
+    </div>
+    <div class="bar" aria-hidden="true"><div id="progressBar"></div></div>
+    <div id="status" class="status" role="status" aria-live="polite">Listo. Pega tus siete fragmentos y toca «Generar».</div>
+    <div id="sampleBox" aria-live="polite"></div>
+    <details id="diagWrap" hidden><summary>Detalle técnico del error</summary>
+      <p class="note">Toca «Copiar diagnóstico» y mándaselo a Claude. No contiene contraseñas ni claves.</p>
+      <div class="actions"><button id="copyDiag" class="secondary">Copiar diagnóstico</button></div>
+      <textarea id="diagBox" readonly aria-label="Diagnóstico"></textarea>
+    </details>
+  </section>
+
+  <section class="panel">
+    <h2>Privacidad y funcionamiento</h2>
+    <p class="note">El modelo y el motor se descargan desde Hugging Face y CDN. La síntesis ocurre en el dispositivo: el contenido que escribes no se manda a Fish, Google, Azure ni a un servidor de IA. Los textos se guardan en localStorage y los audios en IndexedDB.</p>
+    <p class="note">El ZIP se intenta descargar automáticamente al completar los siete. Si Chrome bloquea esa descarga, usa «Descargar ZIP». Cancelar detiene el lote al terminar el fragmento que esté procesándose; no interrumpe el cálculo en curso.</p>
+    <p class="note">No uses navegación privada. No borres los datos del sitio si quieres conservar textos y audios. Para que la aplicación funcione, ábrela desde una dirección HTTPS; no desde el archivo local file://.</p>
+  </section>
+  <footer>Versión revisada v4. Motores (se prueban en orden): @diffusionstudio/vits-web 1.0.3 y @mintplex-labs/piper-tts-web 1.0.4, con ONNX Runtime Web. Voz: rhasspy/piper-voices, es_MX-claude-high. La app no necesita API key ni proxy.</footer>
+</main>
+<script type="module">
+(() => {
+  'use strict';
+  const COUNT = 7;
+  const VOICE_ID = 'es_MX-claude-high';
+  const TEXT_KEY = 'voz_boxeo_texts_v2';
+  const DB_NAME = 'voz_boxeo_local_v2';
+  const DB_STORE = 'audios';
+  const TEST_MODE = new URLSearchParams(location.search).get('test') === '1';
+  const APP_VERSION = 'v4';
+  const ENGINE_SOURCES = [
+    {label: 'vits-web 1.0.3 (jsDelivr)', url: 'https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/+esm'},
+    {label: 'piper-tts-web 1.0.4 (jsDelivr)', url: 'https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/+esm'},
+    {label: 'piper-tts-web 1.0.4 (esm.sh)', url: 'https://esm.sh/@mintplex-labs/piper-tts-web@1.0.4?external=onnxruntime-web'}
+  ];
+  const modCache = {};
+  const voiceChecked = {};
+  let goodSource = null;
+  let diagLog = [];
+  let sampleRuns = 0;
+  let sampleUrl = null;
+  const $ = (id) => document.getElementById(id);
+  let dbPromise = null;
+  let enginePromise = null;
+  let engine = null;
+  let busy = false;
+  let cancelRequested = false;
+  const records = Array(COUNT).fill(null);
+  const objectUrls = Array(COUNT).fill(null);
+
+  function currentTexts() { return Array.from({length: COUNT}, (_, i) => $('text' + i).value || ''); }
+  function saveTexts() {
+    try { localStorage.setItem(TEXT_KEY, JSON.stringify(currentTexts())); }
+    catch (e) { setStatus('No se pudieron guardar los textos en el navegador: ' + readableError(e), true); }
+  }
+  function restoreTexts() {
+    try {
+      const raw = localStorage.getItem(TEXT_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (Array.isArray(saved)) saved.slice(0, COUNT).forEach((v, i) => { $('text' + i).value = typeof v === 'string' ? v : ''; });
+    } catch (e) { setStatus('No se pudieron recuperar los textos guardados.', true); }
+  }
+  function openDB() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) return reject(new Error('Este navegador no ofrece IndexedDB. Actualiza Chrome.'));
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE, {keyPath: 'index'});
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('No se pudo abrir el almacenamiento local.'));
+    });
+    return dbPromise;
+  }
+  async function dbPut(record) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readwrite');
+      tx.objectStore(DB_STORE).put(record);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('No se pudo guardar el audio.'));
+      tx.onabort = () => reject(tx.error || new Error('Se canceló el guardado del audio.'));
+    });
+  }
+  async function dbGetAll() {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, 'readonly');
+      const req = tx.objectStore(DB_STORE).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error || new Error('No se pudieron leer los audios guardados.'));
+    });
+  }
+  function isEmbedded() {
+    try {
+      return location.protocol === 'about:' || location.protocol === 'content:' || location.protocol === 'file:' || window.self !== window.top;
+    } catch (e) { return true; }
+  }
+  const EMBED_HINT = ' IMPORTANTE: esta página está abierta dentro de otra app (vista previa) o desde un archivo, y ahí el navegador bloquea la descarga de la voz. Ábrela desde su dirección de GitHub Pages en Chrome.';
+  function errText(err) {
+    const msg = (err && err.message) ? err.message : String(err || 'Error desconocido');
+    return ((err && err.name && err.name !== 'Error') ? err.name + ': ' : '') + msg;
+  }
+  function readableErrorBase(err) {
+    const msg = (err && err.message) ? err.message : String(err || 'Error desconocido');
+    const detail = ' [Detalle: ' + msg.slice(0, 300) + ']';
+    if (/^No se pudo (cargar|generar)/.test(msg) || /^La prueba|^El fragmento/.test(msg)) return msg;
+    if (/memory|alloc|out of memory/i.test(msg)) return 'el teléfono no tuvo memoria suficiente. Cierra otras apps y vuelve a intentar.' + detail;
+    if (/opfs|getdirectory/i.test(msg)) return 'el almacenamiento local del navegador no está disponible. Abre la página desde HTTPS, en Chrome normal y no en incógnito.' + detail;
+    if (/fetch|network|failed to load|networkerror|load failed/i.test(msg)) return 'no se pudo descargar o arrancar un archivo del motor de voz (no siempre es tu Internet). Toca «Detalle técnico» y copia el diagnóstico.' + detail;
+    if (/wasm|onnx|webassembly|runtime/i.test(msg)) return 'falló el motor local de voz.' + detail;
+    return msg;
+  }
+  function readableError(err) { return readableErrorBase(err) + (!TEST_MODE && isEmbedded() ? EMBED_HINT : ''); }
+  function envInfo() {
+    const nav = navigator;
+    return [
+      'App ' + APP_VERSION,
+      'Protocolo: ' + location.protocol + ' | incrustada: ' + isEmbedded() + ' | contexto seguro: ' + window.isSecureContext + ' | aislado: ' + (window.crossOriginIsolated === true),
+      'OPFS: ' + !!(nav.storage && nav.storage.getDirectory) + ' | núcleos: ' + (nav.hardwareConcurrency || '?') + ' | memoria (GB): ' + (nav.deviceMemory || '?'),
+      'Navegador: ' + nav.userAgent
+    ].join('\n');
+  }
+  function showDiag(err) {
+    try {
+      const lines = ['DIAGNÓSTICO (' + new Date().toISOString() + ')', envInfo(), 'Último error: ' + errText(err)];
+      if (err && err.detail) lines.push('Intentos:', ...err.detail);
+      if (err && err.stack) lines.push('Pila: ' + String(err.stack).split('\n').slice(0, 4).join(' / '));
+      if (diagLog.length) lines.push('Registro:', ...diagLog.slice(-12));
+      $('diagBox').value = lines.join('\n');
+      $('diagWrap').hidden = false;
+      $('diagWrap').open = true;
+    } catch (e) { /* sin panel */ }
+  }
+  function setStatus(message, isError = false, isGood = false) {
+    const box = $('status');
+    box.textContent = message;
+    box.className = 'status' + (isError ? ' error' : '') + (isGood ? ' good' : '');
+  }
+  function updateCounts() {
+    const total = currentTexts().reduce((sum, t) => sum + t.length, 0);
+    $('charCount').textContent = total.toLocaleString('es-MX');
+    const n = records.filter((r, i) => isFresh(i)).length;
+    $('freshCount').textContent = n + '/7';
+    $('zip').disabled = n !== COUNT || busy;
+  }
+  function isFresh(i) {
+    const r = records[i];
+    return !!r && r.sourceText === $('text' + i).value && r.voice === VOICE_ID;
+  }
+  function renderOne(i) {
+    const state = $('state' + i);
+    const holder = $('play' + i);
+    const r = records[i];
+    if (objectUrls[i]) { URL.revokeObjectURL(objectUrls[i]); objectUrls[i] = null; }
+    holder.replaceChildren();
+    state.className = 'state';
+    if (!r) { state.textContent = 'Sin generar'; return; }
+    const fresh = isFresh(i);
+    state.textContent = fresh ? 'Actualizado' : 'Desactualizado';
+    state.classList.add(fresh ? 'ok' : 'stale');
+    objectUrls[i] = URL.createObjectURL(r.blob);
+    const audio = document.createElement('audio');
+    audio.controls = true;
+    audio.preload = 'none';
+    audio.src = objectUrls[i];
+    const link = document.createElement('a');
+    link.href = objectUrls[i];
+    link.download = `boxeo_${String(i + 1).padStart(2, '0')}.wav`;
+    link.textContent = fresh ? 'Descargar WAV' : 'Descargar audio guardado (versión anterior)';
+    holder.append(audio, link);
+  }
+  function renderAll() { for (let i = 0; i < COUNT; i++) renderOne(i); updateCounts(); }
+  async function loadStored() {
+    const rows = await dbGetAll();
+    rows.forEach(r => { if (Number.isInteger(r.index) && r.index >= 0 && r.index < COUNT) records[r.index] = r; });
+    renderAll();
+  }
+  function makeTestWav(text) {
+    const sampleRate = 22050;
+    const count = Math.max(2205, Math.min(11025, text.length * 110));
+    const buffer = new ArrayBuffer(44 + count * 2);
+    const view = new DataView(buffer);
+    const write = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
+    write(0, 'RIFF'); view.setUint32(4, 36 + count * 2, true); write(8, 'WAVE'); write(12, 'fmt ');
+    view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true); view.setUint16(34, 16, true); write(36, 'data'); view.setUint32(40, count * 2, true);
+    for (let i = 0; i < count; i++) view.setInt16(44 + i * 2, Math.round(Math.sin(i / 16) * 2000), true);
+    return new Blob([buffer], {type: 'audio/wav'});
+  }
+  async function importSource(source) {
+    if (modCache[source.label]) return modCache[source.label];
+    const mod = await import(source.url);
+    if (!mod || typeof mod.predict !== 'function') throw new Error('no se encontró predict() en el motor');
+    modCache[source.label] = mod;
+    return mod;
+  }
+  async function checkVoice(source, mod) {
+    if (voiceChecked[source.label]) return;
+    voiceChecked[source.label] = true;
+    if (typeof mod.voices !== 'function') return;
+    let list;
+    try { list = await mod.voices(); } catch (e) { diagLog.push(source.label + ': voices() falló: ' + errText(e)); return; }
+    let keys = [];
+    if (Array.isArray(list)) keys = list.map(v => typeof v === 'string' ? v : (v && (v.key || v.id || v.name))).filter(Boolean);
+    else if (list && typeof list === 'object') keys = Object.keys(list);
+    if (!keys.length || keys.indexOf(VOICE_ID) !== -1) return;
+    const es = keys.filter(k => /^es_/.test(k));
+    voiceChecked[source.label] = false;
+    throw new Error('la voz ' + VOICE_ID + ' no está en el catálogo de este motor. Voces en español: ' + (es.join(', ') || 'ninguna'));
+  }
+  async function predictWithFallback(config, callback) {
+    const order = goodSource
+      ? ENGINE_SOURCES.filter(s => s.label === goodSource).concat(ENGINE_SOURCES.filter(s => s.label !== goodSource))
+      : ENGINE_SOURCES;
+    const problems = [];
+    for (const source of order) {
+      try {
+        if (!modCache[source.label]) setStatus('Cargando el motor de voz (' + source.label + '). La primera vez también se descarga la voz (63 MB) y archivos de pronunciación…');
+        const mod = await importSource(source);
+        await checkVoice(source, mod);
+        const blob = await mod.predict(config, callback);
+        goodSource = source.label;
+        return blob;
+      } catch (e) {
+        const text = source.label + ': ' + errText(e);
+        problems.push(text);
+        diagLog.push(text);
+        if (goodSource === source.label) throw e;
+      }
+    }
+    const err = new Error('No se pudo generar la voz con ninguno de los motores. Revisa Internet (mejor con Wi-Fi) y vuelve a intentar. Detalle: ' + problems.join(' | '));
+    err.detail = problems;
+    throw err;
+  }
+  async function loadEngine() {
+    if (engine) return engine;
+    if (TEST_MODE) {
+      engine = { predict: async ({text}) => { await new Promise(resolve => setTimeout(resolve, 35)); return makeTestWav(text); } };
+    } else {
+      engine = { predict: predictWithFallback };
+    }
+    return engine;
+  }
+  function updateDownloadProgress(progress) {
+    if (progress && progress.total > 0) {
+      const pct = Math.min(100, Math.round(progress.loaded * 100 / progress.total));
+      const mb = (progress.loaded / 1048576).toFixed(1);
+      const total = (progress.total / 1048576).toFixed(1);
+      const file = String(progress.url || '').split('?')[0].split('/').pop() || 'archivo';
+      setStatus(`Descargando ${file}: ${pct}% (${mb} de ${total} MB)…`);
+    }
+  }
+  async function generateAll() {
+    if (busy) return;
+    const texts = currentTexts();
+    const emptyIndex = texts.findIndex(t => !t.trim());
+    if (emptyIndex !== -1) {
+      setStatus(`Falta texto en el fragmento ${emptyIndex + 1}. Completa los siete antes de generar.`, true);
+      $('text' + emptyIndex).focus();
+      return;
+    }
+    busy = true;
+    cancelRequested = false;
+    $('generate').disabled = true;
+    $('cancel').disabled = false;
+    $('zip').disabled = true;
+    $('progressBar').style.width = '0%';
+    let completedSuccessfully = false;
+    let lastSecs = 0;
+    $('sample').disabled = true;
+    try {
+      const tts = await loadEngine();
+      for (let i = 0; i < COUNT; i++) {
+        if (cancelRequested) break;
+        setStatus(`Generando audio ${i + 1} de 7 con la misma voz mexicana…` + (lastSecs ? ` (el anterior tardó ${lastSecs} s)` : ''));
+        const t0 = performance.now();
+        const blob = await tts.predict({text: texts[i], voiceId: VOICE_ID}, updateDownloadProgress);
+        lastSecs = Math.round((performance.now() - t0) / 1000);
+        if (!(blob instanceof Blob) || blob.size === 0) throw new Error(`El fragmento ${i + 1} devolvió un audio vacío.`);
+        const record = {index: i, blob, sourceText: texts[i], voice: VOICE_ID, createdAt: new Date().toISOString()};
+        await dbPut(record);
+        records[i] = record;
+        renderOne(i);
+        $('progressBar').style.width = `${Math.round(((i + 1) / COUNT) * 100)}%`;
+        updateCounts();
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+      if (cancelRequested) setStatus('Lote cancelado. Se guardaron los audios terminados; no se iniciarán más fragmentos.', false, true);
+      else {
+        completedSuccessfully = texts.every((t, i) => !!records[i] && records[i].sourceText === t && records[i].voice === VOICE_ID);
+        setStatus('Listo: se generaron los siete WAV con la misma voz.', false, true);
+      }
+    } catch (e) {
+      setStatus('No se pudo completar la generación: ' + readableError(e), true);
+      showDiag(e);
+    } finally {
+      busy = false;
+      $('generate').disabled = false;
+      $('sample').disabled = false;
+      $('cancel').disabled = true;
+      updateCounts();
+    }
+    if (completedSuccessfully) {
+      await downloadAllZip();
+      if (!$('status').classList.contains('error')) setStatus('Listo: se creó audios_boxeo_7.zip. Si Chrome bloqueó la descarga automática, toca «Descargar ZIP».', false, true);
+    }
+  }
+  const CRC_TABLE = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(bytes) {
+    let crc = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 255] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  async function makeZip(entries) {
+    const encoder = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    const now = new Date();
+    const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
+    const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 127) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    for (const entry of entries) {
+      const name = encoder.encode(entry.name);
+      const data = new Uint8Array(await entry.blob.arrayBuffer());
+      const crc = crc32(data);
+      const local = new Uint8Array(30 + name.length);
+      const lv = new DataView(local.buffer);
+      lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true);
+      lv.setUint16(8, 0, true); lv.setUint16(10, dosTime, true); lv.setUint16(12, dosDate, true);
+      lv.setUint32(14, crc, true); lv.setUint32(18, data.length, true); lv.setUint32(22, data.length, true);
+      lv.setUint16(26, name.length, true); lv.setUint16(28, 0, true); local.set(name, 30);
+      localParts.push(local, data);
+      const central = new Uint8Array(46 + name.length);
+      const cv = new DataView(central.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true); cv.setUint16(12, dosTime, true);
+      cv.setUint16(14, dosDate, true); cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true); cv.setUint16(28, name.length, true); cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true); cv.setUint16(34, 0, true); cv.setUint32(36, 0, true);
+      cv.setUint32(38, 0, true); cv.setUint32(42, offset, true); central.set(name, 46);
+      centralParts.push(central);
+      offset += local.length + data.length;
+    }
+    const centralSize = centralParts.reduce((sum, p) => sum + p.length, 0);
+    const end = new Uint8Array(22);
+    const ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(4, 0, true); ev.setUint16(6, 0, true);
+    ev.setUint16(8, entries.length, true); ev.setUint16(10, entries.length, true);
+    ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true); ev.setUint16(20, 0, true);
+    return new Blob([...localParts, ...centralParts, end], {type: 'application/zip'});
+  }
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+  }
+  async function downloadAllZip() {
+    if (busy) return;
+    const entries = [];
+    for (let i = 0; i < COUNT; i++) {
+      if (!isFresh(i)) {
+        setStatus(`El audio ${i + 1} falta o está desactualizado. Genera de nuevo los siete antes de crear el ZIP.`, true);
+        return;
+      }
+      entries.push({name: `boxeo_${String(i + 1).padStart(2, '0')}.wav`, blob: records[i].blob});
+    }
+    try {
+      setStatus('Empaquetando los siete WAV en ZIP…');
+      const zipBlob = await makeZip(entries);
+      downloadBlob(zipBlob, 'audios_boxeo_7.zip');
+      setStatus('ZIP creado y enviado a Descargas.', false, true);
+    } catch (e) { setStatus('No se pudo crear el ZIP: ' + readableError(e), true); }
+  }
+  function stripNumberPrefix(line) { return line.replace(/^\s*(?:(?:audio|parte)\s*)?\d{1,2}\s*[.)\]:-]\s*/i, '').trim(); }
+  function splitPieces(raw) {
+    const lines = raw.split('\n');
+    const nonEmpty = lines.filter(l => l.trim());
+    const numbered = nonEmpty.length > 1 && nonEmpty.every(l => /^\s*(?:(?:audio|parte)\s*)?\d{1,2}\s*[.)\]:-]\s*/i.test(l));
+    let pieces;
+    if (numbered) pieces = nonEmpty.map(stripNumberPrefix);
+    else if (/\n\s*\n/.test(raw)) pieces = raw.split(/\n\s*\n+/).map(b => stripNumberPrefix(b.replace(/\n+/g, ' ')));
+    else pieces = nonEmpty.map(stripNumberPrefix);
+    return pieces.map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  }
+  function trySplitPaste(el) {
+    const raw = (el.value || '').replace(/\r/g, '').trim();
+    if (!raw || raw.indexOf('\n') === -1) return false;
+    const pieces = splitPieces(raw);
+    if (pieces.length !== COUNT) return false;
+    pieces.forEach((t, i) => { $('text' + i).value = t; });
+    return true;
+  }
+  async function wavSeconds(blob) {
+    try {
+      const v = new DataView(await blob.slice(0, 4096).arrayBuffer());
+      const tag = (p) => String.fromCharCode(v.getUint8(p), v.getUint8(p + 1), v.getUint8(p + 2), v.getUint8(p + 3));
+      if (v.byteLength < 44 || tag(0) !== 'RIFF') return 0;
+      let sr = 0, bits = 16, ch = 1, pos = 12;
+      while (pos + 8 <= v.byteLength) {
+        const id = tag(pos), size = v.getUint32(pos + 4, true);
+        if (id === 'fmt ') { ch = v.getUint16(pos + 10, true); sr = v.getUint32(pos + 12, true); bits = v.getUint16(pos + 22, true); }
+        if (id === 'data') {
+          const bytes = (size === 0xFFFFFFFF || pos + 8 + size > blob.size) ? blob.size - (pos + 8) : size;
+          return sr > 0 ? bytes / (sr * ch * (bits / 8)) : 0;
+        }
+        pos += 8 + size + (size & 1);
+      }
+    } catch (e) { /* sin duración */ }
+    return 0;
+  }
+  async function generateSample() {
+    if (busy) return;
+    busy = true;
+    $('generate').disabled = true; $('sample').disabled = true; $('cancel').disabled = true; $('zip').disabled = true;
+    const box = $('sampleBox');
+    try {
+      const tts = await loadEngine();
+      setStatus('Generando la frase de prueba… La primera vez también se descarga la voz (63 MB).');
+      const t0 = performance.now();
+      const blob = await tts.predict({text: 'Hola, esta es una prueba de la voz para tu canal de boxeo.', voiceId: VOICE_ID}, updateDownloadProgress);
+      const secs = (performance.now() - t0) / 1000;
+      if (!(blob instanceof Blob) || blob.size === 0) throw new Error('La prueba devolvió un audio vacío.');
+      sampleRuns++;
+      const dur = await wavSeconds(blob);
+      if (sampleUrl) URL.revokeObjectURL(sampleUrl);
+      sampleUrl = URL.createObjectURL(blob);
+      const audio = document.createElement('audio');
+      audio.controls = true; audio.src = sampleUrl;
+      const info = document.createElement('div');
+      let msg = `Tardó ${secs.toFixed(1)} s` + (dur > 0 ? ` en generar ${dur.toFixed(1)} s de audio.` : '.');
+      if (sampleRuns === 1) msg += ' La primera vez incluye la descarga: toca otra vez «Probar voz» para medir la velocidad real.';
+      else if (dur > 0) msg += ` A esa velocidad, un video de unos 55 s tardaría aproximadamente ${Math.round(secs / dur * 55)} s en generarse.`;
+      info.textContent = msg;
+      box.replaceChildren(info, audio);
+      setStatus('Prueba lista. Escúchala: ¿te gusta esta voz?', false, true);
+    } catch (e) {
+      setStatus('No se pudo generar la prueba: ' + readableError(e), true);
+      showDiag(e);
+    } finally {
+      busy = false;
+      $('generate').disabled = false; $('sample').disabled = false;
+      updateCounts();
+    }
+  }
+  function clearTexts() {
+    if (busy) return;
+    for (let i = 0; i < COUNT; i++) $('text' + i).value = '';
+    saveTexts();
+    renderAll();
+    setStatus('Textos borrados. Los audios anteriores siguen guardados, pero quedan desactualizados.', false, true);
+  }
+  function bindUI() {
+    for (let i = 0; i < COUNT; i++) $('text' + i).addEventListener('input', () => {
+      if (!busy && trySplitPaste($('text' + i))) {
+        saveTexts(); renderAll();
+        setStatus('Se repartieron los 7 fragmentos, uno en cada cuadro.', false, true);
+        return;
+      }
+      saveTexts(); renderOne(i); updateCounts();
+    });
+    $('sample').addEventListener('click', generateSample);
+    $('copyDiag').addEventListener('click', async () => {
+      const box = $('diagBox');
+      try { await navigator.clipboard.writeText(box.value); setStatus('Diagnóstico copiado. Pégalo en el chat con Claude.', false, true); }
+      catch (e) { box.focus(); box.select(); setStatus('No se pudo copiar solo. El texto quedó seleccionado: mantén presionado y toca «Copiar».', true); }
+    });
+    $('generate').addEventListener('click', generateAll);
+    $('cancel').addEventListener('click', () => {
+      if (busy) { cancelRequested = true; $('cancel').disabled = true; setStatus('Cancelación solicitada. Se terminará el fragmento en curso y no empezará el siguiente.'); }
+    });
+    $('zip').addEventListener('click', downloadAllZip);
+    $('clear').addEventListener('click', clearTexts);
+  }
+  async function init() {
+    restoreTexts();
+    bindUI();
+    try { await loadStored(); setStatus('Listo. Pega tus siete textos y genera los audios.'); }
+    catch (e) { setStatus('No se pudo preparar el almacenamiento local: ' + readableError(e), true); }
+    updateCounts();
+    if (!TEST_MODE && isEmbedded()) setStatus('Aviso:' + EMBED_HINT, true);
+    else if (!TEST_MODE && (!window.isSecureContext || !(navigator.storage && navigator.storage.getDirectory))) setStatus('Aviso: abre esta página desde una dirección HTTPS (por ejemplo GitHub Pages) en Chrome normal. Desde un archivo local la voz no se puede guardar ni cargar.', true);
+    if (TEST_MODE) setStatus('MODO DE PRUEBA: genera tonos simulados, no voz real. No publiques estos WAV.', false, true);
+  }
+  init();
+  if (TEST_MODE) window.__VOZ_BOXEO_TEST__ = {makeZip, isFresh, generateAll, getRecords: () => records, makeTestWav};
+})();
+</script>
+</body>
+</html>
