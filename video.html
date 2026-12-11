@@ -1,0 +1,909 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101820">
+<title>Video de Boxeo — armar y animar</title>
+<style>
+:root{color-scheme:dark;--bg:#101820;--panel:#1b2732;--muted:#a9b7c4;--text:#f3f6f8;--accent:#e5a93d;--line:#334351;--ok:#62d49b;--warn:#f2bf58;--bad:#ff7c7c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{width:min(900px,100%);margin:auto;padding:18px 14px 42px}h1{font-size:1.55rem;margin:0 0 6px}h2{font-size:1.1rem;margin:0 0 10px}.sub{color:var(--muted);margin:0 0 16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}.note{color:var(--muted);font-size:.9rem;margin:8px 0}.warning{border-left:4px solid var(--warn);padding-left:10px}
+.status{min-height:1.5em;color:var(--muted);margin:8px 0;overflow-wrap:anywhere}.status.error{color:var(--bad)}.status.good{color:var(--ok)}.status.warn{color:var(--warn)}
+label{display:block;font-weight:650;margin:0 0 6px}
+button{border:0;border-radius:9px;padding:12px 15px;font:inherit;font-weight:700;cursor:pointer;background:var(--accent);color:#1a1b1b;min-height:44px}
+button.secondary{background:#354858;color:var(--text);border:1px solid #5a7080}button.danger{background:#692f36;color:#fff}button.small{padding:8px 11px;min-height:38px;font-size:.88rem}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-offset:2px}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}
+select,input[type=number]{width:100%;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:inherit;min-height:44px}
+.field{margin:0 0 12px}.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.radios{display:grid;gap:8px}.radios label{display:flex;gap:10px;align-items:flex-start;font-weight:600;background:#15212b;border:1px solid var(--line);border-radius:10px;padding:10px;margin:0}.radios input{margin-top:4px;width:20px;height:20px;flex:none}
+.slots{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
+.slot{display:flex;gap:10px;border:1px solid var(--line);border-radius:11px;padding:10px;background:#15212b;min-width:0}
+.thumb{flex:none;width:68px;height:120px;border-radius:7px;background:#0c1319;border:1px dashed #50616f;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.72rem;text-align:center}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.slotinfo{min-width:0;flex:1}.slotinfo strong{display:block}.meta{color:var(--muted);font-size:.84rem;overflow-wrap:anywhere}.meta.ok{color:var(--ok)}.meta.miss{color:var(--warn)}
+.slotbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:.92rem}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.pv{display:flex;flex-direction:column;align-items:center;gap:10px}.pv canvas{width:min(270px,70vw);aspect-ratio:9/16;background:#000;border-radius:8px;border:1px solid var(--line)}.pv input[type=range]{width:100%}
+.bar{height:8px;background:#0c1319;border-radius:10px;overflow:hidden;margin-top:8px}.bar>div{height:100%;width:0;background:var(--accent);transition:width .15s}
+details{margin-top:10px}summary{cursor:pointer;color:var(--accent);font-weight:650}
+#result video{width:min(270px,70vw);aspect-ratio:9/16;background:#000;border-radius:8px;display:block;margin:10px auto}
+#diagBox{width:100%;min-height:150px;margin-top:8px;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace}
+footer{margin-top:18px;color:var(--muted);font-size:.82rem}
+@media(min-width:700px){.slots{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Video de Boxeo</h1>
+  <p class="sub">Pon tus 7 imágenes y tus 7 audios. La app calcula cuánto dura cada imagen según su audio, aplica el zoom y baja el video vertical 1080×1920 a 30 fps. Todo pasa en tu cel; no se sube nada.</p>
+
+  <section class="panel">
+    <h2>1. Imágenes y audios</h2>
+    <p class="note">Elígelas en orden por nombre (por ejemplo 01, 02… 07). Revisa abajo que cada imagen quedó en su lugar.</p>
+    <div class="actions">
+      <button id="pickImgs">Elegir las 7 imágenes</button>
+      <button id="pickVoice" class="secondary">Traer audios de la app de voz</button>
+      <button id="pickAud" class="secondary">Elegir audios del cel</button>
+    </div>
+    <input id="fImgs" type="file" accept="image/*" multiple hidden>
+    <input id="fAud" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg" multiple hidden>
+    <div id="slots" class="slots"></div>
+    <div class="field" style="margin-top:12px"><label for="fit">Si una imagen no es vertical 9:16</label><select id="fit"><option value="contain" selected>Ajustar completa, con fondo del color de sus esquinas (recomendado)</option><option value="cover">Llenar la pantalla recortando</option></select></div>
+    <div id="status1" class="status" role="status" aria-live="polite">Todavía no hay imágenes ni audios.</div>
+    <p class="note">«Traer audios de la app de voz» funciona si generaste los audios en este mismo Chrome, desde esta misma página web (el mismo sitio de GitHub).</p>
+  </section>
+
+  <section class="panel">
+    <h2>2. Animación</h2>
+    <div class="radios" role="radiogroup" aria-label="Grupo">
+      <label><input type="radio" name="mode" value="A" checked><span><b>Grupo A</b> · sin animación. Todas las imágenes quietas, llenando la pantalla (zoom 100 %).</span></label>
+      <label><input type="radio" name="mode" value="B"><span><b>Grupo B</b> · anima solo una imagen (la 4, «Paso 2») con zoom en 3 fotogramas clave.</span></label>
+    </div>
+    <div id="bopts" hidden>
+      <div class="row2" style="margin-top:12px">
+        <div class="field"><label for="animIdx">Imagen a animar</label><select id="animIdx"></select></div>
+        <div class="field"><label for="curve">Curva</label><select id="curve"><option value="suave">Suave (ease)</option><option value="lineal">Lineal</option></select></div>
+      </div>
+      <div class="row3">
+        <div class="field"><label for="z0">Inicio %</label><input id="z0" type="number" inputmode="decimal" min="100" max="150" step="1" value="100"></div>
+        <div class="field"><label for="z1">Mitad %</label><input id="z1" type="number" inputmode="decimal" min="100" max="150" step="1" value="106"></div>
+        <div class="field"><label for="z2">Final %</label><input id="z2" type="number" inputmode="decimal" min="100" max="150" step="1" value="112"></div>
+      </div>
+      <p class="note">Son los mismos valores de tu guía (100 → 106 → 112 %). El zoom nunca baja de 100 % para que no salgan bordes negros. «Suave» acelera y frena en cada tramo; «Lineal» va a velocidad constante. En VN la curva Ease puede verse un poco distinta.</p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>3. Cortes calculados</h2>
+    <div id="tableBox"><p class="note">Aparecen cuando estén los 7 audios.</p></div>
+    <div class="actions"><button id="copyTable" class="secondary" disabled>Copiar tabla</button></div>
+    <p class="note">Cada imagen dura lo que dura su audio más una pausa corta. Si algún día prefieres editar a mano en VN, esta tabla te sirve de guía.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Vista previa</h2>
+    <div class="pv">
+      <canvas id="pvCanvas" width="270" height="480" aria-label="Vista previa del video"></canvas>
+      <input id="pvSlider" type="range" min="0" max="1000" value="0" aria-label="Posición" disabled>
+      <div class="meta" id="pvTime">0:00.0 / 0:00.0</div>
+      <button id="pvPlay" class="secondary" disabled>▶ Reproducir</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>4. Crear el video</h2>
+    <p class="note warning">Cuando empiece, deja esta pantalla abierta y encendida hasta que termine. Si cambias de app puede ir muy lento o fallar.</p>
+    <details>
+      <summary>Opciones avanzadas</summary>
+      <div class="row2" style="margin-top:10px">
+        <div class="field"><label for="gap">Pausa entre audios (s)</label><input id="gap" type="number" inputmode="decimal" min="0" max="2" step="0.05" value="0.2"></div>
+        <div class="field"><label for="tail">Pausa al final (s)</label><input id="tail" type="number" inputmode="decimal" min="0" max="3" step="0.1" value="0.5"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label for="method">Método</label><select id="method"><option value="auto">Automático (recomendado)</option><option value="mp4">Solo MP4 directo</option><option value="realtime">Solo grabar en tiempo real</option></select></div>
+        <div class="field"><label for="res">Tamaño</label><select id="res"><option value="1080">1080×1920</option><option value="720">720×1280 (más ligero)</option></select></div>
+      </div>
+      <div class="field"><label for="bitrate">Calidad</label><select id="bitrate"><option value="4000000">Media (4 Mbps)</option><option value="6000000" selected>Alta (6 Mbps)</option><option value="8000000">Muy alta (8 Mbps)</option></select></div>
+    </details>
+    <div class="actions">
+      <button id="create" disabled>Crear video</button>
+      <button id="checkDev" class="secondary">Revisar mi cel</button>
+      <button id="cancel" class="danger" disabled>Cancelar</button>
+    </div>
+    <div class="bar" aria-hidden="true"><div id="bar"></div></div>
+    <div id="status2" class="status" role="status" aria-live="polite">Falta cargar imágenes y audios.</div>
+    <div id="result" hidden>
+      <video id="outVideo" controls playsinline></video>
+      <div id="outInfo" class="note"></div>
+      <div class="actions"><button id="download">Descargar video</button><button id="share" class="secondary" hidden>Compartir…</button></div>
+    </div>
+    <details id="diagWrap" hidden>
+      <summary>Detalle técnico</summary>
+      <p class="note">Si algo falla, toca «Copiar diagnóstico» y mándaselo a Claude. No contiene contraseñas ni claves.</p>
+      <div class="actions"><button id="copyDiag" class="secondary">Copiar diagnóstico</button></div>
+      <textarea id="diagBox" readonly aria-label="Diagnóstico"></textarea>
+    </details>
+  </section>
+  <footer>Video v3. Todo se procesa en este navegador. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y audios no se guardan al cerrar la página.</footer>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const COUNT = 7, FPS = 30;
+  const NAMES = ['Gancho', 'Qué es', 'Paso 1', 'Paso 2', 'Paso 3', 'Error', 'Cierre'];
+  const SETTINGS_KEY = 'video_boxeo_settings_v1';
+  const VOICE_DB = 'voz_boxeo_local_v2', VOICE_STORE = 'audios';
+  const TEST = new URLSearchParams(location.search).get('test') === '1';
+  const $ = (id) => document.getElementById(id);
+  class Cancelled extends Error { constructor() { super('Cancelado'); this.name = 'Cancelled'; } }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  const S = {
+    imgFiles: Array(COUNT).fill(null), imgInfo: Array(COUNT).fill(null), bitmaps: Array(COUNT).fill(null), thumbUrls: Array(COUNT).fill(null),
+    audFiles: Array(COUNT).fill(null), audBufs: Array(COUNT).fill(null), audNames: Array(COUNT).fill(''),
+    tl: null, busy: false, cancel: false, outUrl: null, outBlob: null, outName: 'video_boxeo.mp4',
+    mode: 'A', fit: 'contain', animIdx: 3, zooms: [100, 106, 112], curve: 'suave', gap: 0.2, tail: 0.5,
+    diag: [], pendingErr: ''
+  };
+
+  // ---------- utilidades ----------
+  function log(msg) { S.diag.push(new Date().toISOString().slice(11, 19) + ' ' + msg); if (S.diag.length > 200) S.diag.shift(); }
+  function setStatus(id, msg, cls) { const el = $(id); el.textContent = msg; el.className = 'status' + (cls ? ' ' + cls : ''); }
+  function errText(e) { return ((e && e.name && e.name !== 'Error') ? e.name + ': ' : '') + ((e && e.message) ? e.message : String(e || 'Error desconocido')); }
+  function fmt(t) { const m = Math.floor(t / 60); const s = t - m * 60; return m + ':' + s.toFixed(1).padStart(4, '0'); }
+  function natural(a, b) { return a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'}); }
+  function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+  function num(id, def, a, b) { const v = parseFloat(String($(id).value).replace(',', '.')); return Number.isFinite(v) ? clamp(v, a, b) : def; }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+        mode: S.mode, fit: S.fit, animIdx: S.animIdx, zooms: S.zooms, curve: S.curve, gap: S.gap, tail: S.tail,
+        method: $('method').value, res: $('res').value, bitrate: $('bitrate').value
+      }));
+    } catch (e) { /* sin almacenamiento: no pasa nada */ }
+  }
+  function restoreSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (!raw) return;
+      const o = JSON.parse(raw);
+      if (o.mode === 'A' || o.mode === 'B') document.querySelector('input[name=mode][value=' + o.mode + ']').checked = true;
+      if (o.fit === 'contain' || o.fit === 'cover') $('fit').value = o.fit;
+      if (Number.isInteger(o.animIdx) && o.animIdx >= 0 && o.animIdx < COUNT) $('animIdx').value = String(o.animIdx);
+      if (Array.isArray(o.zooms) && o.zooms.length === 3) ['z0', 'z1', 'z2'].forEach((id, i) => { if (Number.isFinite(o.zooms[i])) $(id).value = o.zooms[i]; });
+      if (o.curve === 'suave' || o.curve === 'lineal') $('curve').value = o.curve;
+      if (Number.isFinite(o.gap)) $('gap').value = o.gap;
+      if (Number.isFinite(o.tail)) $('tail').value = o.tail;
+      ['method', 'res', 'bitrate'].forEach((id) => { if (o[id] && Array.from($(id).options).some((op) => op.value === String(o[id]))) $(id).value = o[id]; });
+    } catch (e) { /* ignorar */ }
+  }
+  function readSettings() {
+    S.mode = document.querySelector('input[name=mode]:checked').value;
+    S.animIdx = parseInt($('animIdx').value, 10) || 0;
+    S.zooms = [num('z0', 100, 100, 150), num('z1', 106, 100, 150), num('z2', 112, 100, 150)];
+    S.curve = $('curve').value;
+    S.fit = $('fit').value;
+    S.gap = num('gap', 0.2, 0, 2);
+    S.tail = num('tail', 0.5, 0, 3);
+    $('bopts').hidden = S.mode !== 'B';
+  }
+
+  // ---------- imágenes ----------
+  async function loadBitmap(file, W, H) {
+    let bmp;
+    try { bmp = await createImageBitmap(file, {imageOrientation: 'from-image'}); }
+    catch (e) {
+      bmp = await new Promise((res, rej) => {
+        const url = URL.createObjectURL(file); const im = new Image();
+        im.onload = async () => { try { res(await createImageBitmap(im)); } catch (er) { rej(er); } URL.revokeObjectURL(url); };
+        im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('No pude abrir la imagen «' + file.name + '». Usa JPG, PNG o WebP.')); };
+        im.src = url;
+      });
+    }
+    const ow = bmp.width, oh = bmp.height;
+    const s0 = Math.max(W / bmp.width, H / bmp.height);
+    if (s0 < 0.85) { // imagen mucho más grande de lo necesario: se reduce para cuidar la memoria
+      const rw = Math.round(bmp.width * s0 * 1.15), rh = Math.round(bmp.height * s0 * 1.15);
+      try { const small = await createImageBitmap(bmp, {resizeWidth: rw, resizeHeight: rh, resizeQuality: 'high'}); bmp.close(); bmp = small; }
+      catch (e) { log('No se pudo reducir la imagen: ' + errText(e)); }
+    }
+    return {bmp, ow, oh};
+  }
+  function cornerColor(bmp) { // color promedio de las 4 esquinas, para rellenar los lados si la imagen no es 9:16
+    try {
+      const c = document.createElement('canvas'); c.width = 16; c.height = 16;
+      const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(bmp, 0, 0, 16, 16);
+      let r = 0, g = 0, b = 0;
+      for (const [px, py] of [[0, 0], [15, 0], [0, 15], [15, 15]]) { const d = x.getImageData(px, py, 1, 1).data; r += d[0]; g += d[1]; b += d[2]; }
+      return 'rgb(' + Math.round(r / 4) + ',' + Math.round(g / 4) + ',' + Math.round(b / 4) + ')';
+    } catch (e) { return '#211912'; }
+  }
+  function isOdd(w, h) { return Math.abs(w / h - 9 / 16) > 0.02; }
+  async function setImage(i, file) {
+    try {
+      const {bmp, ow, oh} = await loadBitmap(file, 1080, 1920);
+      if (S.bitmaps[i]) S.bitmaps[i].close();
+      S.bitmaps[i] = bmp; S.imgFiles[i] = file; S.imgInfo[i] = {ow, oh, bg: cornerColor(bmp)};
+      if (S.thumbUrls[i]) URL.revokeObjectURL(S.thumbUrls[i]);
+      S.thumbUrls[i] = URL.createObjectURL(file);
+      return true;
+    } catch (e) { S.pendingErr += ' ⚠ Imagen ' + (i + 1) + ': ' + errText(e); log('Imagen ' + (i + 1) + ': ' + errText(e)); return false; }
+  }
+  async function pickImages(files) {
+    const list = Array.from(files).sort(natural);
+    if (!list.length) return;
+    let msg = '';
+    if (list.length > COUNT) msg = ' Elegiste ' + list.length + '; usé solo las primeras ' + COUNT + '.';
+    else if (list.length < COUNT) msg = ' Puse ' + list.length + ' imagen(es) desde la posición 1; para cambiar una sola usa «Cambiar imagen» en su tarjeta.';
+    S.pendingErr = '';
+    setStatus('status1', 'Cargando imágenes…');
+    for (let k = 0; k < Math.min(list.length, COUNT); k++) await setImage(k, list[k]);
+    afterChange(msg);
+  }
+
+  // ---------- audios ----------
+  async function decodeBlob(blob) {
+    const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const ctx = new Ctx(1, 1, 44100);
+    return await ctx.decodeAudioData(await blob.arrayBuffer());
+  }
+  async function setAudio(i, blob, name) {
+    try {
+      const buf = await decodeBlob(blob);
+      if (!(buf.duration > 0.2)) throw new Error('El audio «' + name + '» está vacío o es muy corto.');
+      S.audBufs[i] = buf; S.audFiles[i] = blob; S.audNames[i] = name;
+      return true;
+    } catch (e) {
+      S.pendingErr += ' ⚠ No pude leer el audio «' + name + '»: ' + errText(e); log('Audio ' + (i + 1) + ': ' + errText(e)); return false;
+    }
+  }
+  async function pickAudioFiles(files) {
+    const list = Array.from(files).sort(natural);
+    if (!list.length) return;
+    let msg = '';
+    if (list.length > COUNT) msg = ' Elegiste ' + list.length + '; usé solo los primeros ' + COUNT + '.';
+    else if (list.length < COUNT) msg = ' Puse ' + list.length + ' audio(s) desde la posición 1; para cambiar uno solo usa «Cambiar audio» en su tarjeta.';
+    S.pendingErr = '';
+    setStatus('status1', 'Leyendo audios…');
+    for (let k = 0; k < Math.min(list.length, COUNT); k++) await setAudio(k, list[k], list[k].name);
+    afterChange(msg);
+  }
+  async function readVoiceDb() {
+    if (!('indexedDB' in window)) throw new Error('Este navegador no tiene almacenamiento local.');
+    if (indexedDB.databases) {
+      const dbs = await indexedDB.databases();
+      if (!dbs.some((d) => d.name === VOICE_DB)) throw new Error('NO_DB');
+    }
+    const db = await new Promise((res, rej) => {
+      const r = indexedDB.open(VOICE_DB);
+      r.onupgradeneeded = () => { try { r.transaction.abort(); } catch (e) { /* nada */ } };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(new Error('NO_DB'));
+      r.onblocked = () => rej(new Error('NO_DB'));
+    });
+    try {
+      if (!db.objectStoreNames.contains(VOICE_STORE)) throw new Error('NO_DB');
+      return await new Promise((res, rej) => {
+        const q = db.transaction(VOICE_STORE, 'readonly').objectStore(VOICE_STORE).getAll();
+        q.onsuccess = () => res(q.result || []);
+        q.onerror = () => rej(q.error || new Error('No pude leer los audios guardados.'));
+      });
+    } finally { db.close(); }
+  }
+  async function pickVoice() {
+    S.pendingErr = '';
+    setStatus('status1', 'Buscando audios de la app de voz…');
+    try {
+      const recs = await readVoiceDb();
+      const byIdx = {};
+      recs.forEach((r) => { if (r && Number.isInteger(r.index) && r.blob) byIdx[r.index] = r; });
+      const found = Object.keys(byIdx).length;
+      if (!found) throw new Error('NO_DB');
+      let loaded = 0;
+      for (let k = 0; k < COUNT; k++) if (byIdx[k]) { if (await setAudio(k, byIdx[k].blob, 'boxeo_0' + (k + 1) + '.wav (app de voz)')) loaded++; }
+      afterChange(loaded < COUNT ? ' Solo encontré ' + loaded + ' de ' + COUNT + ' audios; genera los que faltan en la app de voz o elígelos del cel.' : '');
+    } catch (e) {
+      if (e.message === 'NO_DB') setStatus('status1', 'No encontré audios de la app de voz en este Chrome. Genera los 7 en la app de voz (desde esta misma página web) o usa «Elegir audios del cel».', 'warn');
+      else setStatus('status1', 'No pude leer la app de voz: ' + errText(e), 'error');
+      log('Voz: ' + errText(e));
+    }
+  }
+
+  // ---------- línea de tiempo ----------
+  function computeTimeline() {
+    readSettings();
+    if (S.audBufs.some((b) => !b)) { S.tl = null; return; }
+    const starts = [], ends = [], durs = S.audBufs.map((b) => b.duration);
+    let t = 0;
+    for (let i = 0; i < COUNT; i++) { starts.push(t); t += durs[i] + (i < COUNT - 1 ? S.gap : S.tail); ends.push(t); }
+    S.tl = {starts, ends, durs, total: t, frames: Math.max(1, Math.ceil(t * FPS - 1e-6))};
+  }
+  function imageAt(t) { const e = S.tl.ends; for (let i = 0; i < COUNT; i++) if (t < e[i]) return i; return COUNT - 1; }
+  function ease(p) { return S.curve === 'lineal' ? p : (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2); }
+  function zoomAt(i, t) {
+    if (S.mode !== 'B' || i !== S.animIdx) return 1;
+    const a = S.tl.starts[i], b = S.tl.ends[i];
+    const u = clamp((t - a) / (b - a), 0, 1);
+    const z = S.zooms.map((v) => v / 100);
+    if (u < 0.5) return z[0] + (z[1] - z[0]) * ease(u * 2);
+    return z[1] + (z[2] - z[1]) * ease((u - 0.5) * 2);
+  }
+  function drawFrame(ctx, w, h, t) {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
+    if (!S.tl) return;
+    const i = imageAt(t), bmp = S.bitmaps[i];
+    if (!bmp) return;
+    const z = zoomAt(i, t);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    if (S.fit === 'contain' && isOdd(bmp.width, bmp.height)) { // imagen completa, centrada, con fondo del color de sus esquinas
+      ctx.fillStyle = (S.imgInfo[i] && S.imgInfo[i].bg) || '#211912'; ctx.fillRect(0, 0, w, h);
+      const sc = Math.min(w / bmp.width, h / bmp.height) * z, dw = bmp.width * sc, dh = bmp.height * sc;
+      ctx.drawImage(bmp, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      return;
+    }
+    const s0 = Math.max(w / bmp.width, h / bmp.height);
+    const sw = w / (s0 * z), sh = h / (s0 * z);
+    ctx.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, 0, 0, w, h);
+  }
+
+  // ---------- interfaz: tarjetas, tabla, estado ----------
+  function renderSlots() {
+    const box = $('slots'); box.textContent = '';
+    for (let i = 0; i < COUNT; i++) {
+      const slot = document.createElement('div'); slot.className = 'slot';
+      const th = document.createElement('div'); th.className = 'thumb';
+      if (S.thumbUrls[i]) { const im = document.createElement('img'); im.src = S.thumbUrls[i]; im.alt = 'Imagen ' + (i + 1); th.appendChild(im); } else th.textContent = 'Sin imagen';
+      const info = document.createElement('div'); info.className = 'slotinfo';
+      const st = document.createElement('strong'); st.textContent = (i + 1) + ' · ' + NAMES[i]; info.appendChild(st);
+      const m1 = document.createElement('div'); m1.className = 'meta ' + (S.imgFiles[i] ? 'ok' : 'miss');
+      const inf = S.imgInfo[i];
+      m1.textContent = S.imgFiles[i] ? 'Imagen: ' + S.imgFiles[i].name + (inf ? ' · ' + inf.ow + '×' + inf.oh + (isOdd(inf.ow, inf.oh) ? ' · no es 9:16 → ' + (S.fit === 'contain' ? 'se ajusta completa' : 'se recorta') : '') : '') : 'Imagen: falta';
+      const m2 = document.createElement('div'); m2.className = 'meta ' + (S.audBufs[i] ? 'ok' : 'miss');
+      m2.textContent = S.audBufs[i] ? 'Audio: ' + S.audNames[i] + ' · ' + S.audBufs[i].duration.toFixed(1) + ' s' : 'Audio: falta';
+      const bt = document.createElement('div'); bt.className = 'slotbtns';
+      const b1 = document.createElement('button'); b1.className = 'secondary small'; b1.textContent = 'Cambiar imagen'; b1.disabled = S.busy;
+      b1.onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = async () => { if (inp.files[0]) { S.pendingErr = ''; setStatus('status1', 'Cargando imagen…'); await setImage(i, inp.files[0]); afterChange(''); } }; inp.click(); };
+      const b2 = document.createElement('button'); b2.className = 'secondary small'; b2.textContent = 'Cambiar audio'; b2.disabled = S.busy;
+      b2.onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*,.wav,.mp3,.m4a,.ogg'; inp.onchange = async () => { if (inp.files[0]) { S.pendingErr = ''; setStatus('status1', 'Leyendo audio…'); await setAudio(i, inp.files[0], inp.files[0].name); afterChange(''); } }; inp.click(); };
+      bt.append(b1, b2); info.append(m1, m2, bt); slot.append(th, info); box.appendChild(slot);
+    }
+  }
+  function tableText() {
+    if (!S.tl) return '';
+    const L = ['#\tNombre\tInicio\tFin\tDura'];
+    for (let i = 0; i < COUNT; i++) L.push((i + 1) + '\t' + NAMES[i] + '\t' + fmt(S.tl.starts[i]) + '\t' + fmt(S.tl.ends[i]) + '\t' + (S.tl.ends[i] - S.tl.starts[i]).toFixed(1) + ' s');
+    L.push('Total\t\t\t' + fmt(S.tl.total) + '\t' + S.tl.total.toFixed(1) + ' s');
+    return L.join('\n');
+  }
+  function renderTable() {
+    const box = $('tableBox'); box.textContent = '';
+    if (!S.tl) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Aparecen cuando estén los 7 audios.'; box.appendChild(p); $('copyTable').disabled = true; return; }
+    const tb = document.createElement('table');
+    const hr = tb.insertRow();
+    ['#', 'Parte', 'Inicio', 'Fin', 'Dura'].forEach((h, k) => { const th = document.createElement('th'); th.textContent = h; if (k >= 2) th.className = 'num'; hr.appendChild(th); });
+    for (let i = 0; i < COUNT; i++) {
+      const r = tb.insertRow();
+      const cells = [String(i + 1), NAMES[i] + (S.mode === 'B' && i === S.animIdx ? ' ⟳' : ''), fmt(S.tl.starts[i]), fmt(S.tl.ends[i]), (S.tl.ends[i] - S.tl.starts[i]).toFixed(1) + ' s'];
+      cells.forEach((c, k) => { const td = r.insertCell(); td.textContent = c; if (k >= 2) td.className = 'num'; });
+    }
+    const r = tb.insertRow(); const td = r.insertCell(); td.colSpan = 3; td.textContent = 'Total'; td.style.fontWeight = '700';
+    const t1 = r.insertCell(); t1.className = 'num'; t1.textContent = fmt(S.tl.total); t1.style.fontWeight = '700';
+    const t2 = r.insertCell(); t2.className = 'num'; t2.textContent = S.tl.total.toFixed(1) + ' s';
+    box.appendChild(tb); $('copyTable').disabled = false;
+  }
+  function missingList() {
+    const m = [];
+    for (let i = 0; i < COUNT; i++) { if (!S.bitmaps[i]) m.push('imagen ' + (i + 1)); }
+    for (let i = 0; i < COUNT; i++) { if (!S.audBufs[i]) m.push('audio ' + (i + 1)); }
+    return m;
+  }
+  function afterChange(extra) {
+    computeTimeline(); renderSlots(); renderTable(); stopPreview(); updatePreviewUi();
+    const miss = missingList(), pe = S.pendingErr; S.pendingErr = '';
+    if (miss.length) { setStatus('status1', 'Faltan: ' + miss.join(', ') + '.' + (extra || '') + pe, pe ? 'error' : 'warn'); setStatus('status2', 'Falta cargar imágenes y audios.'); }
+    else { setStatus('status1', 'Listo: 7 imágenes y 7 audios. Duración total ' + fmt(S.tl.total) + '.' + (extra || '') + pe, pe ? 'error' : 'good'); setStatus('status2', 'Todo listo. Toca «Crear video».'); }
+    $('create').disabled = S.busy || miss.length > 0;
+  }
+
+  // ---------- vista previa ----------
+  const pv = {ctx: null, playing: false, t0: 0, pos: 0, raf: 0, nodes: [], aud: null};
+  function pvDraw(t) { drawFrame($('pvCanvas').getContext('2d'), 270, 480, t); $('pvSlider').value = S.tl ? Math.round(1000 * t / S.tl.total) : 0; $('pvTime').textContent = fmt(t) + ' / ' + fmt(S.tl ? S.tl.total : 0); }
+  function updatePreviewUi() {
+    const ok = !!S.tl && !S.bitmaps.some((b) => !b);
+    $('pvPlay').disabled = !ok || S.busy; $('pvSlider').disabled = !ok || S.busy;
+    if (ok) pvDraw(clamp(pv.pos, 0, S.tl.total - 0.001)); else { const c = $('pvCanvas').getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, 270, 480); $('pvTime').textContent = '0:00.0 / 0:00.0'; }
+  }
+  function stopPreview() {
+    if (pv.raf) cancelAnimationFrame(pv.raf); pv.raf = 0;
+    pv.nodes.forEach((n) => { try { n.stop(); } catch (e) { /* ya parado */ } }); pv.nodes = [];
+    if (pv.ctx) { try { pv.ctx.close(); } catch (e) { /* nada */ } pv.ctx = null; }
+    pv.playing = false; $('pvPlay').textContent = '▶ Reproducir';
+  }
+  async function startPreview() {
+    if (!S.tl) return;
+    stopPreview();
+    if (pv.pos >= S.tl.total - 0.05) pv.pos = 0;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx(); pv.ctx = ctx;
+    try { await ctx.resume(); } catch (e) { /* ignorar */ }
+    const t0 = ctx.currentTime + 0.1; pv.t0 = t0; const p = pv.pos;
+    for (let i = 0; i < COUNT; i++) {
+      const a = S.tl.starts[i], b = a + S.audBufs[i].duration;
+      if (b <= p) continue;
+      const src = ctx.createBufferSource(); src.buffer = S.audBufs[i]; src.connect(ctx.destination);
+      if (a >= p) src.start(t0 + (a - p)); else src.start(t0, p - a);
+      pv.nodes.push(src);
+    }
+    pv.playing = true; $('pvPlay').textContent = '⏸ Pausar';
+    const tick = () => {
+      if (!pv.playing || !pv.ctx) return;
+      const t = p + Math.max(0, pv.ctx.currentTime - t0);
+      if (t >= S.tl.total) { pv.pos = 0; stopPreview(); pvDraw(0); return; }
+      pv.pos = t; pvDraw(t); pv.raf = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
+  // ---------- empaquetador MP4 mínimo ----------
+  const TE = new TextEncoder();
+  const u8 = (...a) => Uint8Array.from(a);
+  const be32 = (n) => new Uint8Array([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
+  const be16 = (n) => new Uint8Array([(n >>> 8) & 255, n & 255]);
+  const zeros = (n) => new Uint8Array(n);
+  function cat(parts) { let len = 0; for (const p of parts) len += p.length; const out = new Uint8Array(len); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out; }
+  function box(type, ...payload) { const body = cat(payload); return cat([be32(8 + body.length), TE.encode(type), body]); }
+  function fullbox(type, ver, flags, ...payload) { return box(type, u8(ver, (flags >> 16) & 255, (flags >> 8) & 255, flags & 255), ...payload); }
+  function u32list(arr) { const out = new Uint8Array(arr.length * 4); const dv = new DataView(out.buffer); arr.forEach((v, i) => dv.setUint32(i * 4, v >>> 0)); return out; }
+  const MATRIX = u32list([0x00010000, 0, 0, 0, 0x00010000, 0, 0, 0, 0x40000000]);
+  function rle(vals) { const out = []; for (const v of vals) { if (out.length && out[out.length - 1][1] === v) out[out.length - 1][0]++; else out.push([1, v]); } return out; }
+  function stscFor(counts) { const e = []; counts.forEach((c, i) => { if (!e.length || e[e.length - 1][1] !== c) e.push([i + 1, c]); }); return e; }
+  function esds(asc) {
+    const dsi = cat([u8(0x05, asc.length), asc]);
+    const dcd = cat([u8(0x04, 13 + dsi.length, 0x40, 0x15), zeros(3), be32(0), be32(0), dsi]);
+    const sl = u8(0x06, 0x01, 0x02);
+    return fullbox('esds', 0, 0, cat([u8(0x03, 3 + dcd.length + sl.length, 0, 0, 0), dcd, sl]));
+  }
+  function audioEntryAac(asc, ch, rate) { return box('mp4a', zeros(6), be16(1), zeros(8), be16(ch), be16(16), be16(0), be16(0), be32(rate * 65536), esds(asc)); }
+  function audioEntryOpus(ch, preSkip, inRate, gain) {
+    const dops = box('dOps', u8(0, ch), be16(preSkip), be32(inRate), be16(gain & 0xFFFF), u8(0));
+    return box('Opus', zeros(6), be16(1), zeros(8), be16(ch), be16(16), be16(0), be16(0), be32(48000 * 65536), dops);
+  }
+  function buildMp4(o) {
+    // o: {W,H,fps, video:{desc,samples:[{data,pts,key}]}, audio:{entry,rate,samples:[{data,dur}]}}  (dur en ticks de 1/rate s)
+    const VTS = 90000, vs = o.video.samples, an = o.audio.samples.length, ar = o.audio.rate;
+    if (!vs.length || !an) throw new Error('No hay muestras para empaquetar.');
+    const vt = vs.map((s) => Math.round(s.pts * VTS / 1e6)); const vbase = vt[0];
+    for (let i = 0; i < vt.length; i++) vt[i] -= vbase;
+    for (let i = 1; i < vt.length; i++) if (vt[i] <= vt[i - 1]) throw new Error('Los fotogramas salieron en desorden.');
+    const vdur = vt.map((t, i) => (i + 1 < vt.length ? vt[i + 1] - t : Math.round(VTS / o.fps)));
+    const vTotalTicks = vt[vt.length - 1] + vdur[vdur.length - 1], aTotalTicks = o.audio.samples.reduce((a, x) => a + x.dur, 0);
+    const vMs = Math.round(vTotalTicks * 1000 / VTS), aMs = Math.round(aTotalTicks * 1000 / ar), movMs = Math.max(vMs, aMs);
+    const vCounts = []; for (let i = 0; i < vs.length; i += o.fps) vCounts.push(Math.min(o.fps, vs.length - i));
+    const adur = o.audio.samples.map((x) => x.dur);
+    const aCounts = []; { let cum = 0; for (let j = 0; j < an;) { const k = Math.floor(cum / ar); let c = 0; while (j + c < an && Math.floor(cum / ar) === k) { cum += adur[j + c]; c++; } aCounts.push(c); j += c; } }
+    const nChunks = Math.max(vCounts.length, aCounts.length);
+    const now = Math.floor(Date.now() / 1000) + 2082844800;
+    const ftyp = box('ftyp', TE.encode('isom'), be32(512), TE.encode('isom'), TE.encode('iso2'), TE.encode('avc1'), TE.encode('mp41'));
+    const mvhd = fullbox('mvhd', 0, 0, be32(now), be32(now), be32(1000), be32(movMs), be32(0x00010000), be16(0x0100), zeros(10), MATRIX, zeros(24), be32(3));
+    const hdlr = (type, name) => fullbox('hdlr', 0, 0, be32(0), TE.encode(type), zeros(12), TE.encode(name + '\0'));
+    const dinf = box('dinf', fullbox('dref', 0, 0, be32(1), fullbox('url ', 0, 1)));
+    const tkhd = (id, ms, audio) => fullbox('tkhd', 0, 3, be32(now), be32(now), be32(id), be32(0), be32(ms), zeros(8), be16(0), be16(0), be16(audio ? 0x0100 : 0), be16(0), MATRIX, be32(audio ? 0 : o.W * 65536), be32(audio ? 0 : o.H * 65536));
+    const mdhd = (ts, dur) => fullbox('mdhd', 0, 0, be32(now), be32(now), be32(ts), be32(dur), be16(0x55C4), be16(0));
+    const avc1 = box('avc1', zeros(6), be16(1), zeros(16), be16(o.W), be16(o.H), be32(0x00480000), be32(0x00480000), be32(0), be16(1), zeros(32), be16(0x18), be16(0xFFFF), box('avcC', o.video.desc));
+    const keys = []; vs.forEach((s, i) => { if (s.key) keys.push(i + 1); });
+    function moovWith(vOff, aOff) {
+      const vstts = rle(vdur), astts = rle(adur);
+      const sttsBox = (r) => fullbox('stts', 0, 0, be32(r.length), u32list(r.flat()));
+      const stscBox = (counts) => { const e = stscFor(counts); return fullbox('stsc', 0, 0, be32(e.length), u32list(e.flatMap(([f, c]) => [f, c, 1]))); };
+      const vstbl = box('stbl', fullbox('stsd', 0, 0, be32(1), avc1), sttsBox(vstts), fullbox('stss', 0, 0, be32(keys.length), u32list(keys)), stscBox(vCounts), fullbox('stsz', 0, 0, be32(0), be32(vs.length), u32list(vs.map((s) => s.data.length))), fullbox('stco', 0, 0, be32(vOff.length), u32list(vOff)));
+      const astbl = box('stbl', fullbox('stsd', 0, 0, be32(1), o.audio.entry), sttsBox(astts), stscBox(aCounts), fullbox('stsz', 0, 0, be32(0), be32(an), u32list(o.audio.samples.map((s) => s.data.length))), fullbox('stco', 0, 0, be32(aOff.length), u32list(aOff)));
+      const vtrak = box('trak', tkhd(1, vMs, false), box('mdia', mdhd(VTS, vTotalTicks), hdlr('vide', 'VideoHandler'), box('minf', fullbox('vmhd', 0, 1, be16(0), zeros(6)), dinf, vstbl)));
+      const atrak = box('trak', tkhd(2, aMs, true), box('mdia', mdhd(ar, aTotalTicks), hdlr('soun', 'SoundHandler'), box('minf', fullbox('smhd', 0, 0, be16(0), be16(0)), dinf, astbl)));
+      return box('moov', mvhd, vtrak, atrak);
+    }
+    const vOff = new Array(vCounts.length).fill(0), aOff = new Array(aCounts.length).fill(0);
+    const moovLen = moovWith(vOff, aOff).length;
+    let off = ftyp.length + moovLen + 8, vi = 0, ai = 0; const parts = [];
+    for (let k = 0; k < nChunks; k++) {
+      if (k < vCounts.length) { vOff[k] = off; for (let c = 0; c < vCounts[k]; c++) { const d = vs[vi++].data; parts.push(d); off += d.length; } }
+      if (k < aCounts.length) { aOff[k] = off; for (let c = 0; c < aCounts[k]; c++) { const d = o.audio.samples[ai++].data; parts.push(d); off += d.length; } }
+    }
+    const moov = moovWith(vOff, aOff);
+    const mdatSize = off - (ftyp.length + moovLen);
+    if (mdatSize > 0xFFFFFFFF) throw new Error('El video quedó demasiado grande para este formato.');
+    return new Blob([ftyp, moov, be32(mdatSize), TE.encode('mdat'), ...parts], {type: 'video/mp4'});
+  }
+  function toU8(d) { return d instanceof ArrayBuffer ? new Uint8Array(d.slice(0)) : new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength)); }
+  function isAdts(u) { return u.length > 7 && u[0] === 0xFF && (u[1] & 0xF0) === 0xF0; }
+  function adtsToAsc(u) { const obj = ((u[2] >> 6) & 3) + 1, sfi = (u[2] >> 2) & 15, ch = ((u[2] & 1) << 2) | (u[3] >> 6); const v = (obj << 11) | (sfi << 7) | (ch << 3); return u8((v >> 8) & 255, v & 255); }
+  function stripAdts(u) { return u.subarray((u[1] & 1) ? 7 : 9); }
+
+  // ---------- audio de salida ----------
+  async function mixPcm(rate) {
+    const total = Math.ceil(S.tl.total * rate);
+    const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const ctx = new Ctx(1, total, rate);
+    for (let i = 0; i < COUNT; i++) { const src = ctx.createBufferSource(); src.buffer = S.audBufs[i]; src.connect(ctx.destination); src.start(S.tl.starts[i]); }
+    const out = await ctx.startRendering();
+    return out.getChannelData(0);
+  }
+
+  // ---------- exportar: MP4 directo (WebCodecs) ----------
+  function dims() { const w = $('res').value === '720' ? 720 : 1080; return {W: w, H: Math.round(w * 16 / 9)}; }
+  async function findVideoConfig(W, H, bitrate) {
+    const tried = [];
+    for (const codec of ['avc1.640029', 'avc1.4D0029', 'avc1.42E029', 'avc1.64002A']) {
+      const c = {codec, width: W, height: H, bitrate, framerate: FPS, avc: {format: 'avc'}};
+      try { const r = await VideoEncoder.isConfigSupported(c); tried.push(codec + (r.supported ? ' sí' : ' no')); if (r.supported) { log('video ' + W + '×' + H + ' ' + codec + ' → sí'); return {cfg: c, tried}; } }
+      catch (e) { tried.push(codec + ' error'); }
+    }
+    log('video ' + W + '×' + H + ' → ' + tried.join(', '));
+    return {cfg: null, tried};
+  }
+  async function findAudioConfig(kind) {
+    const tried = [];
+    const list = kind === 'aac' ? [[44100, 1], [48000, 1], [44100, 2], [48000, 2]] : [[48000, 1], [48000, 2]];
+    for (const [sr, nc] of list) {
+      const c = kind === 'aac' ? {codec: 'mp4a.40.2', sampleRate: sr, numberOfChannels: nc, bitrate: 128000, aac: {format: 'aac'}} : {codec: 'opus', sampleRate: sr, numberOfChannels: nc, bitrate: 96000};
+      try { const r = await AudioEncoder.isConfigSupported(c); tried.push(sr + '/' + nc + (r.supported ? ' sí' : ' no')); if (r.supported) { log('audio ' + kind + ' ' + sr + '/' + nc + ' → sí'); return {cfg: c, rate: sr, ch: nc, tried}; } }
+      catch (e) { tried.push(sr + '/' + nc + ' error'); }
+    }
+    log('audio ' + kind + ' → ' + tried.join(', '));
+    return {cfg: null, tried};
+  }
+  function withTimeout(p, ms, label) {
+    let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error('Se tardó demasiado (' + label + ').')), ms); })]).finally(() => clearTimeout(t));
+  }
+  async function drain(enc, max, what, getFail) { // espera a que la cola del codificador baje; si se traba 30 s, avisa
+    const t0 = performance.now();
+    while (enc.encodeQueueSize > max) {
+      if (S.cancel) throw new Cancelled();
+      const f = getFail(); if (f) throw f;
+      if (performance.now() - t0 > 30000) throw new Error('El codificador de ' + what + ' se trabó (30 s sin avanzar).');
+      await sleep(2);
+    }
+  }
+  async function exportMp4(onProgress, kind) {
+    const label = kind === 'opus' ? 'Opus' : 'AAC';
+    const need = (name, ok, audio) => { if (!ok) { const e = new Error('Este Chrome no tiene ' + name + '.'); e.unsupported = true; if (audio) e.audioProblem = true; throw e; } };
+    need('WebCodecs (VideoEncoder)', typeof VideoEncoder === 'function' && typeof VideoFrame === 'function');
+    need('codificador de audio (AudioEncoder)', typeof AudioEncoder === 'function' && typeof AudioData === 'function', true);
+    need('conexión segura (HTTPS)', window.isSecureContext);
+    const {W, H} = dims(), bitrate = parseInt($('bitrate').value, 10) || 6000000;
+    const vf0 = await findVideoConfig(W, H, bitrate); const vcfg = vf0.cfg;
+    need('codificador de video H.264 para ' + W + '×' + H, !!vcfg);
+    const af0 = await findAudioConfig(kind); const acfg = af0.cfg, rate = af0.rate, ch = af0.ch;
+    need('codificador de audio ' + label, !!acfg, true);
+
+    let venc = null, aenc = null, fail = null;
+    const vout = [], aout = []; let vdesc = null, adesc = null, adts = false, aentry = null;
+    try {
+      // audio primero (es rápido)
+      onProgress(0, 'Preparando audio (' + label + ')…');
+      try {
+        const pcm = await mixPcm(rate);
+        aenc = new AudioEncoder({
+          output: (chunk, meta) => {
+            const d = new Uint8Array(chunk.byteLength); chunk.copyTo(d);
+            if (!adesc && meta && meta.decoderConfig && meta.decoderConfig.description) adesc = toU8(meta.decoderConfig.description);
+            if (kind === 'aac' && aout.length === 0 && isAdts(d)) adts = true;
+            const dur = kind === 'aac' ? 1024 : Math.max(1, Math.round((chunk.duration || 20000) * rate / 1e6));
+            aout.push({data: d, pts: chunk.timestamp, dur});
+          },
+          error: (e) => { fail = e; }
+        });
+        aenc.configure(acfg);
+        const step = 4096;
+        for (let off = 0; off < pcm.length; off += step) {
+          if (S.cancel) throw new Cancelled(); if (fail) throw fail;
+          const n = Math.min(step, pcm.length - off), data = new Float32Array(n * ch);
+          for (let c = 0; c < ch; c++) data.set(pcm.subarray(off, off + n), c * n);
+          const ad = new AudioData({format: 'f32-planar', sampleRate: rate, numberOfFrames: n, numberOfChannels: ch, timestamp: Math.round(off / rate * 1e6), data});
+          aenc.encode(ad); ad.close();
+          await drain(aenc, 16, 'audio', () => fail);
+        }
+        await withTimeout(aenc.flush(), 60000, 'audio'); if (fail) throw fail;
+        if (!aout.length) throw new Error('El codificador de audio no devolvió datos.');
+        if (kind === 'aac') {
+          if (adts) { adesc = adtsToAsc(aout[0].data); aout.forEach((a) => { a.data = stripAdts(a.data).slice(); }); }
+          if (!adesc) throw new Error('El codificador de audio no entregó su configuración (AAC).');
+          aentry = audioEntryAac(adesc, ch, rate);
+        } else {
+          let pre = 312, inRate = rate, gain = 0;
+          if (adesc && adesc.length >= 19 && String.fromCharCode(...adesc.subarray(0, 8)) === 'OpusHead') {
+            const dv = new DataView(adesc.buffer, adesc.byteOffset, adesc.byteLength);
+            pre = dv.getUint16(10, true); inRate = dv.getUint32(12, true) || rate; gain = dv.getInt16(16, true);
+          }
+          log('Opus: OpusHead ' + (adesc ? 'llegó (' + adesc.length + ' bytes)' : 'no llegó; uso valores por defecto') + ', preSkip ' + pre);
+          aentry = audioEntryOpus(ch, pre, inRate, gain);
+        }
+      } catch (e) { if (!(e instanceof Cancelled)) e.audioProblem = true; throw e; }
+
+      // video
+      const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+      const ctx = canvas.getContext('2d', {alpha: false});
+      venc = new VideoEncoder({
+        output: (chunk, meta) => {
+          const d = new Uint8Array(chunk.byteLength); chunk.copyTo(d);
+          if (!vdesc && meta && meta.decoderConfig && meta.decoderConfig.description) vdesc = toU8(meta.decoderConfig.description);
+          vout.push({data: d, pts: chunk.timestamp, key: chunk.type === 'key'});
+        },
+        error: (e) => { fail = e; }
+      });
+      venc.configure(vcfg);
+      const N = S.tl.frames, tv0 = performance.now();
+      for (let n = 0; n < N; n++) {
+        if (S.cancel) throw new Cancelled(); if (fail) throw fail;
+        drawFrame(ctx, W, H, n / FPS);
+        const vf = new VideoFrame(canvas, {timestamp: Math.round(n * 1e6 / FPS), duration: Math.round(1e6 / FPS)});
+        venc.encode(vf, {keyFrame: n % FPS === 0}); vf.close();
+        await drain(venc, 8, 'video', () => fail);
+        if (n % 5 === 0) {
+          const eta = n > 30 ? Math.round((performance.now() - tv0) / n * (N - n) / 1000) : null;
+          onProgress(n / N * 0.97, 'Armando el video: ' + Math.round(100 * n / N) + ' %' + (eta !== null ? ' · faltan ~' + eta + ' s' : ''));
+          await sleep(0);
+        }
+      }
+      onProgress(0.98, 'Terminando…');
+      await withTimeout(venc.flush(), 60000, 'video'); if (fail) throw fail;
+      if (!vdesc) throw new Error('El codificador de video no entregó su configuración (avcC).');
+      if (vdesc[0] !== 1) throw new Error('El video salió en un formato que no sé empaquetar.');
+      if (vout.length !== N) log('Aviso: se esperaban ' + N + ' fotogramas y salieron ' + vout.length);
+      if (!vout[0].key) throw new Error('El primer fotograma no es clave.');
+      const blob = buildMp4({W, H, fps: FPS, video: {desc: vdesc, samples: vout}, audio: {entry: aentry, rate: kind === 'opus' ? 48000 : rate, samples: aout}});
+      return {blob, ext: 'mp4', audioKind: kind, method: 'MP4 directo (H.264 + ' + label + ')', detail: vout.length + ' fotogramas, ' + aout.length + ' bloques de audio'};
+    } finally {
+      try { if (venc && venc.state !== 'closed') venc.close(); } catch (e) { /* nada */ }
+      try { if (aenc && aenc.state !== 'closed') aenc.close(); } catch (e) { /* nada */ }
+    }
+  }
+  async function probeVideoReal(cfg) { // codifica 12 fotogramas de verdad
+    let enc = null, err = null, desc = false; const types = [];
+    try {
+      const c = document.createElement('canvas'); c.width = cfg.width; c.height = cfg.height; const x = c.getContext('2d');
+      enc = new VideoEncoder({output: (ch, meta) => { types.push(ch.type); if (meta && meta.decoderConfig && meta.decoderConfig.description) desc = true; }, error: (e) => { err = e; }});
+      enc.configure(cfg);
+      for (let n = 0; n < 12; n++) {
+        x.fillStyle = 'hsl(' + (n * 20) + ',70%,50%)'; x.fillRect(0, 0, c.width, c.height);
+        const f = new VideoFrame(c, {timestamp: Math.round(n * 1e6 / FPS), duration: Math.round(1e6 / FPS)}); enc.encode(f, {keyFrame: n === 0}); f.close();
+        await drain(enc, 8, 'video', () => err);
+      }
+      await withTimeout(enc.flush(), 10000, 'video'); if (err) throw err;
+      return {ok: types.length > 0 && types[0] === 'key' && desc, text: types.length + ' fotogramas codificados, avcC ' + (desc ? 'sí' : 'NO')};
+    } catch (e) { return {ok: false, text: 'falló: ' + errText(e)}; }
+    finally { try { if (enc && enc.state !== 'closed') enc.close(); } catch (e) { /* nada */ } }
+  }
+  async function probeAudioReal(cfg) { // codifica 0.5 s de un tono
+    let enc = null, err = null, desc = false, adts = false; let n = 0;
+    try {
+      const rate = cfg.sampleRate, ch = cfg.numberOfChannels, len = Math.round(rate * 0.5), isAac = cfg.codec.startsWith('mp4a');
+      enc = new AudioEncoder({output: (c, meta) => { const d = new Uint8Array(c.byteLength); c.copyTo(d); if (!n && isAdts(d)) adts = true; n++; if (meta && meta.decoderConfig && meta.decoderConfig.description) desc = true; }, error: (e) => { err = e; }});
+      enc.configure(cfg);
+      const data = new Float32Array(len * ch); for (let k = 0; k < ch; k++) for (let i = 0; i < len; i++) data[k * len + i] = 0.2 * Math.sin(2 * Math.PI * 440 * i / rate);
+      const ad = new AudioData({format: 'f32-planar', sampleRate: rate, numberOfFrames: len, numberOfChannels: ch, timestamp: 0, data}); enc.encode(ad); ad.close();
+      await withTimeout(enc.flush(), 10000, 'audio'); if (err) throw err;
+      return {ok: n > 0 && (!isAac || desc || adts), text: n + ' bloques codificados' + (isAac ? ', configuración ' + (desc ? 'sí' : (adts ? 'en ADTS (la app la convierte)' : 'NO')) : '')};
+    } catch (e) { return {ok: false, text: 'falló: ' + errText(e)}; }
+    finally { try { if (enc && enc.state !== 'closed') enc.close(); } catch (e) { /* nada */ } }
+  }
+  async function checkDevice() {
+    const L = [], bitrate = parseInt($('bitrate').value, 10) || 6000000;
+    const mc = /Chrome\/([\d.]+)/.exec(navigator.userAgent);
+    let hw = '';
+    try { if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) { const h = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion', 'uaFullVersion']); hw = ' · equipo ' + (h.model || '?') + ' · Android ' + (h.platformVersion || '?') + ' · Chrome completo ' + (h.uaFullVersion || '?'); } } catch (e) { /* nada */ }
+    L.push('Chrome ' + (mc ? mc[1] : '?') + hw);
+    L.push('Contexto seguro (HTTPS): ' + (window.isSecureContext ? 'sí' : 'NO'));
+    const hasV = typeof VideoEncoder === 'function', hasA = typeof AudioEncoder === 'function';
+    L.push('WebCodecs: video ' + (hasV ? 'sí' : 'no') + ', audio ' + (hasA ? 'sí' : 'no'));
+    let h264 = false, aac = false, opus = false;
+    if (hasV) {
+      for (const [W, H] of [[1080, 1920], [720, 1280]]) {
+        const r = await findVideoConfig(W, H, bitrate);
+        L.push('H.264 ' + W + '×' + H + ': ' + (r.cfg ? 'configuración aceptada (' + r.cfg.codec + ')' : 'no aceptada') + ' [' + r.tried.join(', ') + ']');
+        if (r.cfg) { const pr = await probeVideoReal(r.cfg); L.push('   prueba real: ' + (pr.ok ? 'OK, ' : 'MAL, ') + pr.text); if (W === 1080 && pr.ok) h264 = true; }
+      }
+    }
+    if (hasA) {
+      const a = await findAudioConfig('aac'), o = await findAudioConfig('opus');
+      L.push('Audio AAC: ' + (a.cfg ? 'configuración aceptada' : 'no aceptada') + ' [' + a.tried.join(', ') + ']');
+      if (a.cfg) { const pr = await probeAudioReal(a.cfg); L.push('   prueba real: ' + (pr.ok ? 'OK, ' : 'MAL, ') + pr.text); aac = pr.ok; }
+      L.push('Audio Opus: ' + (o.cfg ? 'configuración aceptada' : 'no aceptada') + ' [' + o.tried.join(', ') + ']');
+      if (o.cfg) { const pr = await probeAudioReal(o.cfg); L.push('   prueba real: ' + (pr.ok ? 'OK, ' : 'MAL, ') + pr.text); opus = pr.ok; }
+    }
+    if (typeof MediaRecorder === 'function') {
+      const ms = ['video/mp4;codecs=avc1.640029,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus'];
+      L.push('Grabación en vivo: ' + ms.map((m) => m.split(';')[0] + (m.includes('avc1') ? '+H264/AAC' : m.includes('vp9') ? '+VP9' : '+VP8') + ' ' + (MediaRecorder.isTypeSupported(m) ? 'sí' : 'no')).join(', '));
+    } else L.push('Grabación en vivo: no');
+    L.push('Pantalla encendida (Wake Lock): ' + (navigator.wakeLock ? 'sí' : 'no') + ' · Memoria aprox.: ' + (navigator.deviceMemory || '?') + ' GB · Núcleos: ' + (navigator.hardwareConcurrency || '?'));
+    L.forEach((l) => log('REVISIÓN: ' + l));
+    let msg, cls;
+    if (!hasV || !hasA) { msg = 'Este Chrome no tiene WebCodecs. Actualiza Chrome en Play Store y repite la revisión; mientras tanto la app grabaría en tiempo real.'; cls = 'warn'; }
+    else if (h264 && aac) { msg = 'Tu cel pasó la prueba real: MP4 directo con audio AAC (lo mejor).'; cls = 'good'; }
+    else if (h264 && opus) { msg = 'Tu cel puede hacer el MP4 directo, pero con audio Opus (sin AAC). Antes de subirlo, ábrelo en VN y confirma que se oye.'; cls = 'warn'; }
+    else { msg = 'Tu cel no pasó la prueba real del MP4 directo; se grabaría en tiempo real (más lento y con posible desfase).'; cls = 'warn'; }
+    setStatus('status2', msg, cls); showDiag();
+  }
+
+  // ---------- exportar: grabar en tiempo real (respaldo) ----------
+  async function exportRealtime(onProgress) {
+    if (typeof MediaRecorder !== 'function') throw new Error('Este Chrome no puede grabar video (MediaRecorder).');
+    const {W, H} = dims(), bitrate = parseInt($('bitrate').value, 10) || 6000000;
+    const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+    if (typeof canvas.captureStream !== 'function') throw new Error('Este Chrome no puede grabar un canvas.');
+    const ctx = canvas.getContext('2d', {alpha: false});
+    const mimes = ['video/mp4;codecs=avc1.640029,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const mime = mimes.find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }) || '';
+    log('MediaRecorder mime elegido: ' + (mime || '(por defecto)'));
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const actx = new Ctx(); await actx.resume();
+    const dest = actx.createMediaStreamDestination();
+    const vstream = canvas.captureStream(FPS);
+    const stream = new MediaStream([...vstream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+    const opts = {videoBitsPerSecond: bitrate, audioBitsPerSecond: 128000}; if (mime) opts.mimeType = mime;
+    const rec = new MediaRecorder(stream, opts);
+    const chunks = []; rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    const stopped = new Promise((res) => { rec.onstop = res; });
+    let hidden = false; const onVis = () => { if (document.hidden) hidden = true; };
+    document.addEventListener('visibilitychange', onVis);
+    try {
+      drawFrame(ctx, W, H, 0);
+      rec.start(1000);
+      const t0 = actx.currentTime + 0.1;
+      const nodes = S.audBufs.map((b, i) => { const s = actx.createBufferSource(); s.buffer = b; s.connect(dest); s.start(t0 + S.tl.starts[i]); return s; });
+      const total = S.tl.total;
+      await new Promise((resolve, reject) => {
+        const tick = () => {
+          if (S.cancel) return reject(new Cancelled());
+          if (hidden) return reject(new Error('Saliste de la pantalla mientras grababa y se detuvo. Vuelve a intentar sin cambiar de app.'));
+          const t = actx.currentTime - t0;
+          if (t >= total + 0.2) return resolve();
+          drawFrame(ctx, W, H, Math.max(0, Math.min(t, total)));
+          onProgress(clamp(t / total, 0, 1), 'Grabando en tiempo real: ' + fmt(Math.max(0, t)) + ' de ' + fmt(total));
+          requestAnimationFrame(tick);
+        };
+        tick();
+      });
+      nodes.forEach((n) => { try { n.stop(); } catch (e) { /* nada */ } });
+      if (rec.state !== 'inactive') rec.stop();
+      await stopped;
+      const type = (rec.mimeType || mime || 'video/webm').split(';')[0];
+      const blob = new Blob(chunks, {type});
+      if (!blob.size) throw new Error('La grabación salió vacía.');
+      const used = rec.mimeType || mime || type, isMp4 = /mp4/.test(type);
+      const odd = isMp4 && !(/avc1|h264/i.test(used) && /mp4a|aac/i.test(used));
+      return {blob, ext: isMp4 ? 'mp4' : 'webm', method: 'Grabación en tiempo real (' + used + ')', detail: '', odd};
+    } finally {
+      document.removeEventListener('visibilitychange', onVis);
+      try { if (rec.state !== 'inactive') rec.stop(); } catch (e) { /* nada */ }
+      stream.getTracks().forEach((t) => t.stop());
+      try { await actx.close(); } catch (e) { /* nada */ }
+    }
+  }
+
+  // ---------- crear ----------
+  let wakeLock = null;
+  function setBusy(b) {
+    S.busy = b;
+    ['pickImgs', 'pickVoice', 'pickAud', 'checkDev', 'fit', 'method', 'res', 'bitrate', 'gap', 'tail', 'animIdx', 'curve', 'z0', 'z1', 'z2'].forEach((id) => { $(id).disabled = b; });
+    document.querySelectorAll('input[name=mode]').forEach((r) => { r.disabled = b; });
+    $('create').disabled = b || missingList().length > 0; $('cancel').disabled = !b;
+    renderSlots(); updatePreviewUi();
+  }
+  function setProgress(p, msg) { $('bar').style.width = Math.round(clamp(p, 0, 1) * 100) + '%'; if (msg) setStatus('status2', msg); }
+  async function createVideo() {
+    if (S.busy) return;
+    readSettings(); computeTimeline(); saveSettings();
+    if (!S.tl || missingList().length) { setStatus('status2', 'Faltan imágenes o audios.', 'warn'); return; }
+    stopPreview(); S.cancel = false; setBusy(true); $('result').hidden = true; setProgress(0, 'Empezando…');
+    const t0 = performance.now();
+    let wasHidden = false; const onVisBusy = () => { if (document.hidden) { wasHidden = true; log('Pantalla oculta durante el trabajo'); } else if (navigator.wakeLock) { navigator.wakeLock.request('screen').then((w) => { wakeLock = w; }).catch(() => { /* nada */ }); } };
+    document.addEventListener('visibilitychange', onVisBusy);
+    try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { log('Wake Lock no disponible: ' + errText(e)); }
+    try {
+      const method = $('method').value; let res = null, note = '', lastErr = null;
+      if (method === 'realtime') res = await exportRealtime(setProgress);
+      else {
+        try { res = await exportMp4(setProgress, 'aac'); }
+        catch (e) {
+          if (e instanceof Cancelled) throw e;
+          log('MP4 con AAC falló: ' + errText(e)); lastErr = e;
+          if (e.audioProblem) {
+            setProgress(0, 'Tu Chrome no tiene audio AAC. Pruebo con audio Opus…'); await sleep(800);
+            try {
+              res = await exportMp4(setProgress, 'opus'); lastErr = null;
+              note = 'Tu cel no tiene el codificador AAC, así que el audio salió en Opus (dentro de un MP4 normal). Antes de subirlo, ábrelo en VN y confirma que se oye; si no se oye, avísale a Claude.';
+            } catch (e2) { if (e2 instanceof Cancelled) throw e2; log('MP4 con Opus falló: ' + errText(e2)); lastErr = e2; }
+          }
+        }
+        if (!res) {
+          if (method === 'mp4') throw lastErr;
+          note = 'El MP4 directo no se pudo (' + errText(lastErr) + ').';
+          setProgress(0, note + ' Grabo en tiempo real; dura lo mismo que el video. No salgas de esta pantalla.');
+          await sleep(1200);
+          res = await exportRealtime(setProgress);
+        }
+      }
+      if (wasHidden) note += (note ? ' ' : '') + 'Saliste de la pantalla mientras trabajaba; si el video sale raro, repítelo sin salir.';
+      const secs = ((performance.now() - t0) / 1000).toFixed(0);
+      log('Listo: ' + res.method + ', ' + (res.blob.size / 1048576).toFixed(1) + ' MB, ' + secs + ' s de trabajo. ' + res.detail);
+      showResult(res, note);
+      setProgress(1, 'Video listo (' + (res.blob.size / 1048576).toFixed(1) + ' MB).'); $('status2').className = 'status good';
+    } catch (e) {
+      if (e instanceof Cancelled) { setProgress(0, 'Cancelado.'); log('Cancelado por el usuario'); }
+      else { setProgress(0, 'No se pudo crear el video: ' + errText(e)); $('status2').className = 'status error'; log('ERROR: ' + errText(e)); }
+      showDiag();
+    } finally {
+      document.removeEventListener('visibilitychange', onVisBusy);
+      try { if (wakeLock) await wakeLock.release(); } catch (e) { /* nada */ } wakeLock = null;
+      setBusy(false);
+    }
+  }
+  function showResult(res, note) {
+    if (S.outUrl) URL.revokeObjectURL(S.outUrl);
+    S.outBlob = res.blob; S.outUrl = URL.createObjectURL(res.blob);
+    S.outName = 'video_boxeo_grupo' + S.mode + '.' + res.ext;
+    const v = $('outVideo'); v.src = S.outUrl;
+    const info = $('outInfo'); info.textContent = '';
+    const lines = [res.method + ' · ' + (res.blob.size / 1048576).toFixed(1) + ' MB'];
+    if (note) lines.push(note);
+    if (res.ext === 'webm') lines.push('Ojo: salió en WebM, no MP4. Algunas apps de edición o redes pueden no aceptarlo; si pasa, avísale a Claude para buscar otra salida.');
+    else if (res.method.startsWith('Grabación')) lines.push((res.odd ? 'Ojo: el MP4 salió con códecs poco comunes (no H.264 + AAC), así que quizá alguna red no lo acepte. ' : '') + 'Este MP4 lo hizo Chrome grabando en vivo y puede venir «fragmentado» (sin duración en el encabezado). Si alguna red o VN lo rechaza, avísale a Claude.');
+    if (res.method.startsWith('Grabación')) lines.push('Al grabarse en vivo, el audio puede quedar desfasado unas décimas de segundo: revísalo antes de subirlo.');
+    lines.forEach((l) => { const d = document.createElement('div'); d.textContent = l; info.appendChild(d); });
+    const dur = document.createElement('div'); info.appendChild(dur);
+    v.onloadedmetadata = () => {
+      dur.textContent = Number.isFinite(v.duration) ? 'Duración que lee el reproductor: ' + v.duration.toFixed(1) + ' s (esperada ' + S.tl.total.toFixed(1) + ' s).' : 'El reproductor no pudo leer la duración (encabezado sin duración).';
+      log('Duración leída por <video>: ' + v.duration + ' s; tamaño ' + v.videoWidth + '×' + v.videoHeight);
+    };
+    v.onerror = () => { dur.textContent = 'Este navegador no puede reproducir el archivo aquí (aun así se puede descargar).'; log('<video> no pudo reproducir el resultado'); };
+    $('result').hidden = false;
+    try { const f = new File([res.blob], S.outName, {type: res.blob.type}); $('share').hidden = !(navigator.canShare && navigator.canShare({files: [f]})); } catch (e) { $('share').hidden = true; }
+    showDiag();
+  }
+  function diagText() {
+    const L = ['App: Video v3', 'UA: ' + navigator.userAgent, 'Contexto seguro: ' + window.isSecureContext, 'Protocolo: ' + location.protocol,
+      'VideoEncoder: ' + (typeof VideoEncoder), 'AudioEncoder: ' + (typeof AudioEncoder), 'MediaRecorder: ' + (typeof MediaRecorder),
+      'Ajustes: modo ' + S.mode + ', imagen animada ' + (S.animIdx + 1) + ', zooms ' + S.zooms.join('/') + ', curva ' + S.curve + ', pausas ' + S.gap + '/' + S.tail,
+      'Duración total: ' + (S.tl ? S.tl.total.toFixed(2) + ' s, ' + S.tl.frames + ' fotogramas' : '—'), '--- registro ---'];
+    return L.concat(S.diag).join('\n');
+  }
+  function showDiag() { $('diagWrap').hidden = false; $('diagBox').value = diagText(); }
+
+  // ---------- eventos ----------
+  $('pickImgs').onclick = () => $('fImgs').click();
+  $('pickAud').onclick = () => $('fAud').click();
+  $('pickVoice').onclick = pickVoice;
+  $('fImgs').onchange = async (e) => { const f = e.target.files; await pickImages(f); e.target.value = ''; };
+  $('fAud').onchange = async (e) => { const f = e.target.files; await pickAudioFiles(f); e.target.value = ''; };
+  document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', () => { readSettings(); saveSettings(); computeTimeline(); renderTable(); updatePreviewUi(); }));
+  ['animIdx', 'curve', 'z0', 'z1', 'z2', 'gap', 'tail', 'method', 'res', 'bitrate', 'fit'].forEach((id) => $(id).addEventListener('change', () => { readSettings(); saveSettings(); computeTimeline(); renderSlots(); renderTable(); stopPreview(); updatePreviewUi(); }));
+  $('checkDev').onclick = async () => { if (S.busy) return; setStatus('status2', 'Revisando tu cel…'); try { await checkDevice(); } catch (e) { setStatus('status2', 'No pude revisar: ' + errText(e), 'error'); } };
+  $('pvPlay').onclick = () => { if (pv.playing) { stopPreview(); } else startPreview(); };
+  $('pvSlider').oninput = () => { if (!S.tl) return; const was = pv.playing; stopPreview(); pv.pos = S.tl.total * $('pvSlider').value / 1000; pvDraw(pv.pos); if (was) startPreview(); };
+  $('copyTable').onclick = async () => { try { await navigator.clipboard.writeText(tableText()); setStatus('status1', 'Tabla copiada.', 'good'); } catch (e) { setStatus('status1', 'No pude copiar. Mantén presionada la tabla para copiarla a mano.', 'warn'); } };
+  $('create').onclick = createVideo;
+  $('cancel').onclick = () => { S.cancel = true; setStatus('status2', 'Cancelando…'); };
+  $('download').onclick = () => { if (!S.outUrl) return; const a = document.createElement('a'); a.href = S.outUrl; a.download = S.outName; a.style.display = 'none'; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 1000); };
+  $('share').onclick = async () => { try { const f = new File([S.outBlob], S.outName, {type: S.outBlob.type}); await navigator.share({files: [f], title: 'Video de boxeo'}); } catch (e) { if (e && e.name !== 'AbortError') setStatus('status2', 'No pude compartir: ' + errText(e), 'warn'); } };
+  $('copyDiag').onclick = async () => { showDiag(); try { await navigator.clipboard.writeText($('diagBox').value); setStatus('status2', 'Diagnóstico copiado.', 'good'); } catch (e) { $('diagBox').select(); setStatus('status2', 'Selecciona el texto y cópialo a mano.', 'warn'); } };
+  window.addEventListener('beforeunload', (e) => { if (S.busy) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ---------- arranque ----------
+  for (let i = 0; i < COUNT; i++) { const o = document.createElement('option'); o.value = String(i); o.textContent = (i + 1) + ' · ' + NAMES[i]; $('animIdx').appendChild(o); }
+  $('animIdx').value = '3';
+  restoreSettings(); readSettings(); renderSlots(); renderTable(); updatePreviewUi();
+  (function embedHint() {
+    let emb = false;
+    try { emb = ['about:', 'content:', 'file:'].includes(location.protocol) || window.self !== window.top; } catch (e) { emb = true; }
+    if (emb) { setStatus('status1', 'Ojo: esta página está abierta dentro de otra app o desde un archivo. Ábrela desde su dirección de GitHub Pages en Chrome para que funcione completa.', 'warn'); log('Página incrustada o file:'); }
+  })();
+  if (TEST) window.__VIDEO_TEST__ = {S, computeTimeline, zoomAt, imageAt, buildMp4, drawFrame, readSettings};
+})();
+</script>
+</body>
+</html>
