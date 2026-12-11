@@ -127,7 +127,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       <textarea id="diagBox" readonly aria-label="Diagnóstico"></textarea>
     </details>
   </section>
-  <footer>Video v3. Todo se procesa en este navegador. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y audios no se guardan al cerrar la página.</footer>
+  <footer>Video v4. Todo se procesa en este navegador. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y audios no se guardan al cerrar la página.</footer>
 </main>
 
 <script>
@@ -212,6 +212,11 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       try { const small = await createImageBitmap(bmp, {resizeWidth: rw, resizeHeight: rh, resizeQuality: 'high'}); bmp.close(); bmp = small; }
       catch (e) { log('No se pudo reducir la imagen: ' + errText(e)); }
     }
+    if (bmp.width * bmp.height > 6e6) { // tope de memoria: ~6 megapíxeles por imagen
+      const f = Math.sqrt(6e6 / (bmp.width * bmp.height));
+      try { const small = await createImageBitmap(bmp, {resizeWidth: Math.round(bmp.width * f), resizeHeight: Math.round(bmp.height * f), resizeQuality: 'high'}); bmp.close(); bmp = small; }
+      catch (e) { log('No se pudo reducir la imagen grande: ' + errText(e)); }
+    }
     return {bmp, ow, oh};
   }
   function cornerColor(bmp) { // color promedio de las 4 esquinas, para rellenar los lados si la imagen no es 9:16
@@ -276,8 +281,8 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   async function readVoiceDb() {
     if (!('indexedDB' in window)) throw new Error('Este navegador no tiene almacenamiento local.');
     if (indexedDB.databases) {
-      const dbs = await indexedDB.databases();
-      if (!dbs.some((d) => d.name === VOICE_DB)) throw new Error('NO_DB');
+      let dbs = null; try { dbs = await indexedDB.databases(); } catch (e) { log('indexedDB.databases() falló: ' + errText(e)); }
+      if (dbs && !dbs.some((d) => d.name === VOICE_DB)) throw new Error('NO_DB');
     }
     const db = await new Promise((res, rej) => {
       const r = indexedDB.open(VOICE_DB);
@@ -468,7 +473,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     const sl = u8(0x06, 0x01, 0x02);
     return fullbox('esds', 0, 0, cat([u8(0x03, 3 + dcd.length + sl.length, 0, 0, 0), dcd, sl]));
   }
-  function audioEntryAac(asc, ch, rate) { return box('mp4a', zeros(6), be16(1), zeros(8), be16(ch), be16(16), be16(0), be16(0), be32(rate * 65536), esds(asc)); }
+  function audioEntryAac(asc, ch, rate) { if (asc.length > 100) throw new Error('La configuración del audio AAC es demasiado larga para este empaquetador.'); return box('mp4a', zeros(6), be16(1), zeros(8), be16(ch), be16(16), be16(0), be16(0), be32(rate * 65536), esds(asc)); }
   function audioEntryOpus(ch, preSkip, inRate, gain) {
     const dops = box('dOps', u8(0, ch), be16(preSkip), be32(inRate), be16(gain & 0xFFFF), u8(0));
     return box('Opus', zeros(6), be16(1), zeros(8), be16(ch), be16(16), be16(0), be16(0), be32(48000 * 65536), dops);
@@ -515,7 +520,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     }
     const moov = moovWith(vOff, aOff);
     const mdatSize = off - (ftyp.length + moovLen);
-    if (mdatSize > 0xFFFFFFFF) throw new Error('El video quedó demasiado grande para este formato.');
+    if (off > 0xFFFFFFFF) throw new Error('El video quedó demasiado grande para este formato.');
     return new Blob([ftyp, moov, be32(mdatSize), TE.encode('mdat'), ...parts], {type: 'video/mp4'});
   }
   function toU8(d) { return d instanceof ArrayBuffer ? new Uint8Array(d.slice(0)) : new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength)); }
@@ -587,12 +592,13 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       onProgress(0, 'Preparando audio (' + label + ')…');
       try {
         const pcm = await mixPcm(rate);
+        if (S.cancel) throw new Cancelled();
         aenc = new AudioEncoder({
           output: (chunk, meta) => {
             const d = new Uint8Array(chunk.byteLength); chunk.copyTo(d);
             if (!adesc && meta && meta.decoderConfig && meta.decoderConfig.description) adesc = toU8(meta.decoderConfig.description);
             if (kind === 'aac' && aout.length === 0 && isAdts(d)) adts = true;
-            const dur = kind === 'aac' ? 1024 : Math.max(1, Math.round((chunk.duration || 20000) * rate / 1e6));
+            const dur = kind === 'aac' ? 1024 : (chunk.duration > 0 ? Math.max(1, Math.round(chunk.duration * rate / 1e6)) : 0);
             aout.push({data: d, pts: chunk.timestamp, dur});
           },
           error: (e) => { fail = e; }
@@ -607,8 +613,11 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
           aenc.encode(ad); ad.close();
           await drain(aenc, 16, 'audio', () => fail);
         }
-        await withTimeout(aenc.flush(), 60000, 'audio'); if (fail) throw fail;
+        await withTimeout(aenc.flush(), 60000, 'audio'); if (S.cancel) throw new Cancelled(); if (fail) throw fail;
         if (!aout.length) throw new Error('El codificador de audio no devolvió datos.');
+        if (kind === 'opus') for (let i = 0; i < aout.length; i++) if (!aout[i].dur) { const nx = aout[i + 1]; aout[i].dur = nx && nx.pts > aout[i].pts ? Math.max(1, Math.round((nx.pts - aout[i].pts) * rate / 1e6)) : (i ? aout[i - 1].dur : 960); }
+        const aSec = aout.reduce((a, x) => a + x.dur, 0) / rate;
+        if (Math.abs(aSec - S.tl.total) > 0.6) throw new Error('La duración del audio codificado (' + aSec.toFixed(1) + ' s) no coincide con la esperada (' + S.tl.total.toFixed(1) + ' s).');
         if (kind === 'aac') {
           if (adts) { adesc = adtsToAsc(aout[0].data); aout.forEach((a) => { a.data = stripAdts(a.data).slice(); }); }
           if (!adesc) throw new Error('El codificador de audio no entregó su configuración (AAC).');
@@ -650,13 +659,16 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
         }
       }
       onProgress(0.98, 'Terminando…');
-      await withTimeout(venc.flush(), 60000, 'video'); if (fail) throw fail;
+      await withTimeout(venc.flush(), 60000, 'video'); if (S.cancel) throw new Cancelled(); if (fail) throw fail;
       if (!vdesc) throw new Error('El codificador de video no entregó su configuración (avcC).');
       if (vdesc[0] !== 1) throw new Error('El video salió en un formato que no sé empaquetar.');
       if (vout.length !== N) log('Aviso: se esperaban ' + N + ' fotogramas y salieron ' + vout.length);
+      if (vout.length < N * 0.9 || vout[vout.length - 1].pts < (N - 1) * 1e6 / FPS - 1e6) throw new Error('El video salió incompleto: ' + vout.length + ' de ' + N + ' fotogramas.');
       if (!vout[0].key) throw new Error('El primer fotograma no es clave.');
+      const detail = vout.length + ' fotogramas, ' + aout.length + ' bloques de audio';
       const blob = buildMp4({W, H, fps: FPS, video: {desc: vdesc, samples: vout}, audio: {entry: aentry, rate: kind === 'opus' ? 48000 : rate, samples: aout}});
-      return {blob, ext: 'mp4', audioKind: kind, method: 'MP4 directo (H.264 + ' + label + ')', detail: vout.length + ' fotogramas, ' + aout.length + ' bloques de audio'};
+      vout.length = 0; aout.length = 0; // liberar memoria cuanto antes
+      return {blob, ext: 'mp4', audioKind: kind, method: 'MP4 directo (H.264 + ' + label + ')', detail};
     } finally {
       try { if (venc && venc.state !== 'closed') venc.close(); } catch (e) { /* nada */ }
       try { if (aenc && aenc.state !== 'closed') aenc.close(); } catch (e) { /* nada */ }
@@ -737,15 +749,20 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     if (typeof canvas.captureStream !== 'function') throw new Error('Este Chrome no puede grabar un canvas.');
     const ctx = canvas.getContext('2d', {alpha: false});
     const mimes = ['video/mp4;codecs=avc1.640029,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-    const mime = mimes.find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }) || '';
-    log('MediaRecorder mime elegido: ' + (mime || '(por defecto)'));
     const Ctx = window.AudioContext || window.webkitAudioContext;
     const actx = new Ctx(); await actx.resume();
     const dest = actx.createMediaStreamDestination();
     const vstream = canvas.captureStream(FPS);
     const stream = new MediaStream([...vstream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
-    const opts = {videoBitsPerSecond: bitrate, audioBitsPerSecond: 128000}; if (mime) opts.mimeType = mime;
-    const rec = new MediaRecorder(stream, opts);
+    const cands = mimes.filter((m) => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }); cands.push('');
+    let rec = null, mime = '', lastE = null;
+    for (const m of cands) {
+      try { const o = {videoBitsPerSecond: bitrate, audioBitsPerSecond: 128000}; if (m) o.mimeType = m; rec = new MediaRecorder(stream, o); mime = m; break; }
+      catch (e) { lastE = e; log('MediaRecorder rechazó ' + (m || '(por defecto)') + ': ' + errText(e)); }
+    }
+    if (!rec) { stream.getTracks().forEach((t) => t.stop()); try { await actx.close(); } catch (e) { /* nada */ } throw lastE || new Error('No pude crear el grabador.'); }
+    log('MediaRecorder: pedido ' + (mime || '(por defecto)') + ', real ' + (rec.mimeType || '?'));
+    let recErr = null; rec.onerror = (e) => { recErr = (e && e.error) ? e.error : new Error('Error del grabador'); };
     const chunks = []; rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
     const stopped = new Promise((res) => { rec.onstop = res; });
     let hidden = false; const onVis = () => { if (document.hidden) hidden = true; };
@@ -771,6 +788,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       nodes.forEach((n) => { try { n.stop(); } catch (e) { /* nada */ } });
       if (rec.state !== 'inactive') rec.stop();
       await stopped;
+      if (recErr) throw new Error('El grabador falló: ' + errText(recErr));
       const type = (rec.mimeType || mime || 'video/webm').split(';')[0];
       const blob = new Blob(chunks, {type});
       if (!blob.size) throw new Error('La grabación salió vacía.');
@@ -801,7 +819,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     if (!S.tl || missingList().length) { setStatus('status2', 'Faltan imágenes o audios.', 'warn'); return; }
     stopPreview(); S.cancel = false; setBusy(true); $('result').hidden = true; setProgress(0, 'Empezando…');
     const t0 = performance.now();
-    let wasHidden = false; const onVisBusy = () => { if (document.hidden) { wasHidden = true; log('Pantalla oculta durante el trabajo'); } else if (navigator.wakeLock) { navigator.wakeLock.request('screen').then((w) => { wakeLock = w; }).catch(() => { /* nada */ }); } };
+    let wasHidden = false; const onVisBusy = () => { if (document.hidden) { wasHidden = true; log('Pantalla oculta durante el trabajo'); } else if (navigator.wakeLock) { navigator.wakeLock.request('screen').then((w) => { if (S.busy && !document.hidden) wakeLock = w; else { try { w.release(); } catch (e) { /* nada */ } } }).catch(() => { /* nada */ }); } };
     document.addEventListener('visibilitychange', onVisBusy);
     try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { log('Wake Lock no disponible: ' + errText(e)); }
     try {
@@ -866,7 +884,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     showDiag();
   }
   function diagText() {
-    const L = ['App: Video v3', 'UA: ' + navigator.userAgent, 'Contexto seguro: ' + window.isSecureContext, 'Protocolo: ' + location.protocol,
+    const L = ['App: Video v4', 'UA: ' + navigator.userAgent, 'Contexto seguro: ' + window.isSecureContext, 'Protocolo: ' + location.protocol,
       'VideoEncoder: ' + (typeof VideoEncoder), 'AudioEncoder: ' + (typeof AudioEncoder), 'MediaRecorder: ' + (typeof MediaRecorder),
       'Ajustes: modo ' + S.mode + ', imagen animada ' + (S.animIdx + 1) + ', zooms ' + S.zooms.join('/') + ', curva ' + S.curve + ', pausas ' + S.gap + '/' + S.tail,
       'Duración total: ' + (S.tl ? S.tl.total.toFixed(2) + ' s, ' + S.tl.frames + ' fotogramas' : '—'), '--- registro ---'];
