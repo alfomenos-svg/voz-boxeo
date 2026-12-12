@@ -10,20 +10,30 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 main{width:min(900px,100%);margin:auto;padding:18px 14px 42px}h1{font-size:1.55rem;margin:0 0 6px}h2{font-size:1.1rem;margin:0 0 10px}.sub{color:var(--muted);margin:0 0 16px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}.note{color:var(--muted);font-size:.9rem;margin:8px 0}.warning{border-left:4px solid var(--warn);padding-left:10px}
+.count{color:var(--accent);font-weight:700}
+h3{font-size:.95rem;margin:14px 0 8px;color:var(--muted)}
+.radios{display:grid;gap:8px}.radios label{display:flex;gap:10px;align-items:flex-start;font-weight:600;background:#15212b;border:1px solid var(--line);border-radius:10px;padding:10px;margin:0}.radios input{margin-top:4px;width:20px;height:20px;flex:none}
 .status{min-height:1.5em;color:var(--muted);margin:8px 0;overflow-wrap:anywhere}.status.error{color:var(--bad)}.status.good{color:var(--ok)}.status.warn{color:var(--warn)}
 label{display:block;font-weight:650;margin:0 0 6px}
 button{border:0;border-radius:9px;padding:12px 15px;font:inherit;font-weight:700;cursor:pointer;background:var(--accent);color:#1a1b1b;min-height:44px}
-button.secondary{background:#354858;color:var(--text);border:1px solid #5a7080}button.danger{background:#692f36;color:#fff}button.small{padding:8px 11px;min-height:38px;font-size:.88rem}button:disabled{opacity:.45;cursor:not-allowed}
+button.secondary{background:#354858;color:var(--text);border:1px solid #5a7080}button.danger{background:#692f36;color:#fff}button.small{padding:8px 11px;min-height:40px;min-width:44px;font-size:.88rem}button:disabled{opacity:.45;cursor:not-allowed}
 button:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-offset:2px}
 .actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}
 select,input[type=number]{width:100%;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:inherit;min-height:44px}
 .field{margin:0 0 12px}.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-.radios{display:grid;gap:8px}.radios label{display:flex;gap:10px;align-items:flex-start;font-weight:600;background:#15212b;border:1px solid var(--line);border-radius:10px;padding:10px;margin:0}.radios input{margin-top:4px;width:20px;height:20px;flex:none}
 .slots{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
-.slot{display:flex;gap:10px;border:1px solid var(--line);border-radius:11px;padding:10px;background:#15212b;min-width:0}
+.slot{display:flex;flex-wrap:wrap;gap:10px;border:1px solid var(--line);border-radius:11px;padding:10px;background:#15212b;min-width:0}
+.slot>.slotbtns{flex:1 1 100%;margin-top:0}
+.slot.anim{border-color:#8a7436}
+.slot.new{animation:flash 2.6s ease-out}
+@keyframes flash{0%,55%{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
+@media(prefers-reduced-motion:reduce){.slot.new{animation:none;border-color:var(--accent)}}
 .thumb{flex:none;width:68px;height:120px;border-radius:7px;background:#0c1319;border:1px dashed #50616f;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.72rem;text-align:center}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.badge{flex:none;width:40px;height:40px;border-radius:50%;background:#0c1319;border:1px solid #50616f;display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent)}
 .slotinfo{min-width:0;flex:1}.slotinfo strong{display:block}.meta{color:var(--muted);font-size:.84rem;overflow-wrap:anywhere}.meta.ok{color:var(--ok)}.meta.miss{color:var(--warn)}
+.slotinfo label.mini{font-size:.82rem;font-weight:600;color:var(--muted);margin:8px 0 3px}
+.check{display:flex;gap:9px;align-items:center;font-weight:650;margin:8px 0 2px;min-height:40px}.check input{width:22px;height:22px;flex:none;margin:0}
 .slotbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 table{width:100%;border-collapse:collapse;font-size:.92rem}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted);font-weight:600}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .pv{display:flex;flex-direction:column;align-items:center;gap:10px}.pv canvas{width:min(270px,70vw);aspect-ratio:9/16;background:#000;border-radius:8px;border:1px solid var(--line)}.pv input[type=range]{width:100%}
@@ -38,47 +48,60 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
 <body>
 <main>
   <h1>Video de Boxeo</h1>
-  <p class="sub">Pon tus 7 imágenes y tus 7 audios. La app calcula cuánto dura cada imagen según su audio, aplica el zoom y baja el video vertical 1080×1920 a 30 fps. Todo pasa en tu cel; no se sube nada.</p>
+  <p class="sub">Pon tus 7 imágenes y tus 7 audios (una imagen por audio, en el mismo orden). La app calcula cuánto dura cada imagen, aplica el zoom de tu guía y baja el video vertical 1080×1920 a 30 fps. Todo pasa en tu cel; no se sube nada.</p>
 
   <section class="panel">
-    <h2>1. Imágenes y audios</h2>
-    <p class="note">Elígelas en orden por nombre (por ejemplo 01, 02… 07). Revisa abajo que cada imagen quedó en su lugar.</p>
+    <h2>1. Imágenes <span id="imgCount" class="count"></span></h2>
     <div class="actions">
-      <button id="pickImgs">Elegir las 7 imágenes</button>
-      <button id="pickVoice" class="secondary">Traer audios de la app de voz</button>
-      <button id="pickAud" class="secondary">Elegir audios del cel</button>
+      <button id="pickImgs">Agregar imágenes</button>
+      <button id="clearImgs" class="secondary">Vaciar</button>
     </div>
     <input id="fImgs" type="file" accept="image/*" multiple hidden>
-    <input id="fAud" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg" multiple hidden>
-    <div id="slots" class="slots"></div>
+    <p class="note">Son 7, una por audio y en este orden: 1 gancho, 2 qué es, 3 paso 1, 4 paso 2, 5 paso 3, 6 error, 7 cierre. Puedes elegir varias a la vez; se agregan al final de la lista (no reemplazan las que ya tienes). Si el orden no es el correcto, usa ↑ ↓.</p>
+    <div id="stImg" class="status" role="status" aria-live="polite"></div>
+    <div id="imgList" class="slots"></div>
     <div class="field" style="margin-top:12px"><label for="fit">Si una imagen no es vertical 9:16</label><select id="fit"><option value="contain" selected>Ajustar completa, con fondo del color de sus esquinas (recomendado)</option><option value="cover">Llenar la pantalla recortando</option></select></div>
+  </section>
+
+  <section class="panel">
+    <h2>2. Audios <span id="audCount" class="count"></span></h2>
+    <div class="actions">
+      <button id="pickVoice">Traer de la app de voz</button>
+      <button id="pickAud" class="secondary">Agregar audios o ZIP</button>
+      <button id="clearAuds" class="secondary">Vaciar</button>
+    </div>
+    <input id="fAud" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.zip,application/zip,application/x-zip-compressed" multiple hidden>
+    <p class="note">Son 7, uno por imagen y en el mismo orden. Lo más fácil: «Traer de la app de voz» trae de un toque los audios que generaste allá (reemplaza los que tengas aquí). Si bajaste el ZIP de la app de voz, elígelo con «Agregar audios o ZIP» y se abren todos juntos. También puedes elegir varios archivos a la vez; si el selector solo te deja uno, mantén presionado un archivo y luego toca los demás.</p>
+    <div id="stAud" class="status" role="status" aria-live="polite"></div>
+    <div id="audList" class="slots"></div>
     <div id="status1" class="status" role="status" aria-live="polite">Todavía no hay imágenes ni audios.</div>
-    <p class="note">«Traer audios de la app de voz» funciona si generaste los audios en este mismo Chrome, desde esta misma página web (el mismo sitio de GitHub).</p>
+    <p class="note">«Traer de la app de voz» funciona si generaste los audios en este mismo Chrome, desde esta misma página web (el mismo sitio de GitHub).</p>
   </section>
 
   <section class="panel">
-    <h2>2. Animación</h2>
+    <h2>3. Animación</h2>
     <div class="radios" role="radiogroup" aria-label="Grupo">
-      <label><input type="radio" name="mode" value="A" checked><span><b>Grupo A</b> · sin animación. Todas las imágenes quietas, llenando la pantalla (zoom 100 %).</span></label>
-      <label><input type="radio" name="mode" value="B"><span><b>Grupo B</b> · anima solo una imagen (la 4, «Paso 2») con zoom en 3 fotogramas clave.</span></label>
+      <label><input type="radio" name="group" value="A" checked><span><b>Grupo A</b> · zoom suave en cada imagen. La 7 queda fija para que se lea la tarjeta.</span></label>
+      <label><input type="radio" name="group" value="B"><span><b>Grupo B</b> · igual, pero la imagen 4 («Paso 2») lleva 3 fotogramas clave: inicio, mitad y final.</span></label>
     </div>
+    <div id="groupHint" class="note"></div>
+    <h3>Zoom final de cada imagen (%)</h3>
+    <div id="zoomGrid" class="row2"></div>
     <div id="bopts" hidden>
-      <div class="row2" style="margin-top:12px">
-        <div class="field"><label for="animIdx">Imagen a animar</label><select id="animIdx"></select></div>
-        <div class="field"><label for="curve">Curva</label><select id="curve"><option value="suave">Suave (ease)</option><option value="lineal">Lineal</option></select></div>
-      </div>
+      <h3>Imagen 4 en grupo B (%)</h3>
       <div class="row3">
-        <div class="field"><label for="z0">Inicio %</label><input id="z0" type="number" inputmode="decimal" min="100" max="150" step="1" value="100"></div>
-        <div class="field"><label for="z1">Mitad %</label><input id="z1" type="number" inputmode="decimal" min="100" max="150" step="1" value="106"></div>
-        <div class="field"><label for="z2">Final %</label><input id="z2" type="number" inputmode="decimal" min="100" max="150" step="1" value="112"></div>
+        <div class="field"><label for="z0">Inicio</label><input id="z0" type="number" inputmode="decimal" min="100" max="115" step="1" value="100"></div>
+        <div class="field"><label for="z1">Mitad</label><input id="z1" type="number" inputmode="decimal" min="100" max="115" step="1" value="106"></div>
+        <div class="field"><label for="z2">Final</label><input id="z2" type="number" inputmode="decimal" min="100" max="115" step="1" value="112"></div>
       </div>
-      <p class="note">Son los mismos valores de tu guía (100 → 106 → 112 %). El zoom nunca baja de 100 % para que no salgan bordes negros. «Suave» acelera y frena en cada tramo; «Lineal» va a velocidad constante. En VN la curva Ease puede verse un poco distinta.</p>
     </div>
+    <div class="field"><label for="curve">Curva</label><select id="curve"><option value="suave">Suave (ease)</option><option value="lineal">Lineal</option></select></div>
+    <p class="note">Son los valores de tu prompt: todos son acercamientos que empiezan en 100 % y no pasan de 115 %. Si pones 100 en una imagen, queda quieta. «Suave» acelera y frena; «Lineal» va a velocidad constante. En VN la curva Ease puede verse un poco distinta.</p>
   </section>
 
   <section class="panel">
-    <h2>3. Cortes calculados</h2>
-    <div id="tableBox"><p class="note">Aparecen cuando estén los 7 audios.</p></div>
+    <h2>4. Cortes calculados</h2>
+    <div id="tableBox"><p class="note">Aparecen cuando haya imágenes y audios.</p></div>
     <div class="actions"><button id="copyTable" class="secondary" disabled>Copiar tabla</button></div>
     <p class="note">Cada imagen dura lo que dura su audio más una pausa corta. Si algún día prefieres editar a mano en VN, esta tabla te sirve de guía.</p>
   </section>
@@ -94,7 +117,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   </section>
 
   <section class="panel">
-    <h2>4. Crear el video</h2>
+    <h2>5. Crear el video</h2>
     <p class="note warning">Cuando empiece, deja esta pantalla abierta y encendida hasta que termine. Si cambias de app puede ir muy lento o fallar.</p>
     <details>
       <summary>Opciones avanzadas</summary>
@@ -127,28 +150,32 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       <textarea id="diagBox" readonly aria-label="Diagnóstico"></textarea>
     </details>
   </section>
-  <footer>Video v4. Todo se procesa en este navegador. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y audios no se guardan al cerrar la página.</footer>
+  <footer>Video v6. Todo se procesa en este navegador. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y audios no se guardan al cerrar la página.</footer>
 </main>
 
 <script>
 (() => {
   'use strict';
-  const COUNT = 7, FPS = 30;
+  const COUNT = 7, FPS = 30, MAXPIX = 5e6;
   const NAMES = ['Gancho', 'Qué es', 'Paso 1', 'Paso 2', 'Paso 3', 'Error', 'Cierre'];
-  const SETTINGS_KEY = 'video_boxeo_settings_v1';
+  const ZEND = [108, 104, 105, 105, 105, 106, 100]; // zoom final por imagen (tu prompt); todos empiezan en 100 %
+  const KF = [100, 106, 112];                         // grupo B, imagen 4: inicio / mitad / final
+  const SETTINGS_KEY = 'video_boxeo_settings_v3', LAST_KEY = 'video_boxeo_last_group';
   const VOICE_DB = 'voz_boxeo_local_v2', VOICE_STORE = 'audios';
+  const AUD_EXT = /\.(wav|mp3|m4a|aac|ogg|oga|opus|flac|weba|webm)$/i;
   const TEST = new URLSearchParams(location.search).get('test') === '1';
   const $ = (id) => document.getElementById(id);
   class Cancelled extends Error { constructor() { super('Cancelado'); this.name = 'Cancelled'; } }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+  // imgs: {id, file, name, bmp, ow, oh, bg, thumb, isNew}   auds: {id, blob, name, buf, isNew}   (la imagen i va con el audio i)
   const S = {
-    imgFiles: Array(COUNT).fill(null), imgInfo: Array(COUNT).fill(null), bitmaps: Array(COUNT).fill(null), thumbUrls: Array(COUNT).fill(null),
-    audFiles: Array(COUNT).fill(null), audBufs: Array(COUNT).fill(null), audNames: Array(COUNT).fill(''),
+    imgs: [], auds: [], group: 'A', lastGroup: '',
+    zend: ZEND.slice(), kf: KF.slice(), fit: 'contain', curve: 'suave', gap: 0.2, tail: 0.5,
     tl: null, busy: false, cancel: false, outUrl: null, outBlob: null, outName: 'video_boxeo.mp4',
-    mode: 'A', fit: 'contain', animIdx: 3, zooms: [100, 106, 112], curve: 'suave', gap: 0.2, tail: 0.5,
-    diag: [], pendingErr: ''
+    diag: []
   };
+  let uid = 0;
 
   // ---------- utilidades ----------
   function log(msg) { S.diag.push(new Date().toISOString().slice(11, 19) + ' ' + msg); if (S.diag.length > 200) S.diag.shift(); }
@@ -158,11 +185,15 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   function natural(a, b) { return a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'}); }
   function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
   function num(id, def, a, b) { const v = parseFloat(String($(id).value).replace(',', '.')); return Number.isFinite(v) ? clamp(v, a, b) : def; }
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function btn(label, cls, onclick, aria, disabled) { const b = el('button', cls, label); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.disabled = S.busy || !!disabled; b.onclick = onclick; return b; }
+  function plural(n, one, many) { return n === 1 ? one : many; }
 
+  const ZE_IDS = [0, 1, 2, 3, 4, 5, 6].map((k) => 'ze' + k);
   function saveSettings() {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-        mode: S.mode, fit: S.fit, animIdx: S.animIdx, zooms: S.zooms, curve: S.curve, gap: S.gap, tail: S.tail,
+        zend: S.zend, kf: S.kf, fit: S.fit, curve: S.curve, gap: S.gap, tail: S.tail,
         method: $('method').value, res: $('res').value, bitrate: $('bitrate').value
       }));
     } catch (e) { /* sin almacenamiento: no pasa nada */ }
@@ -170,27 +201,45 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   function restoreSettings() {
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
-      if (!raw) return;
-      const o = JSON.parse(raw);
-      if (o.mode === 'A' || o.mode === 'B') document.querySelector('input[name=mode][value=' + o.mode + ']').checked = true;
-      if (o.fit === 'contain' || o.fit === 'cover') $('fit').value = o.fit;
-      if (Number.isInteger(o.animIdx) && o.animIdx >= 0 && o.animIdx < COUNT) $('animIdx').value = String(o.animIdx);
-      if (Array.isArray(o.zooms) && o.zooms.length === 3) ['z0', 'z1', 'z2'].forEach((id, i) => { if (Number.isFinite(o.zooms[i])) $(id).value = o.zooms[i]; });
-      if (o.curve === 'suave' || o.curve === 'lineal') $('curve').value = o.curve;
-      if (Number.isFinite(o.gap)) $('gap').value = o.gap;
-      if (Number.isFinite(o.tail)) $('tail').value = o.tail;
-      ['method', 'res', 'bitrate'].forEach((id) => { if (o[id] && Array.from($(id).options).some((op) => op.value === String(o[id]))) $(id).value = o[id]; });
+      if (raw) {
+        const o = JSON.parse(raw);
+        if (o.fit === 'contain' || o.fit === 'cover') $('fit').value = o.fit;
+        if (Array.isArray(o.zend) && o.zend.length === COUNT) ZE_IDS.forEach((id, k) => { if (Number.isFinite(o.zend[k])) $(id).value = clamp(o.zend[k], 100, 115); });
+        if (Array.isArray(o.kf) && o.kf.length === 3) ['z0', 'z1', 'z2'].forEach((id, k) => { if (Number.isFinite(o.kf[k])) $(id).value = clamp(o.kf[k], 100, 115); });
+        if (o.curve === 'suave' || o.curve === 'lineal') $('curve').value = o.curve;
+        if (Number.isFinite(o.gap)) $('gap').value = o.gap;
+        if (Number.isFinite(o.tail)) $('tail').value = o.tail;
+        ['method', 'res', 'bitrate'].forEach((id) => { if (o[id] && Array.from($(id).options).some((op) => op.value === String(o[id]))) $(id).value = o[id]; });
+      }
     } catch (e) { /* ignorar */ }
+    try { const g = localStorage.getItem(LAST_KEY); if (g === 'A' || g === 'B') { S.lastGroup = g; document.querySelector('input[name=group][value=' + (g === 'A' ? 'B' : 'A') + ']').checked = true; } } catch (e) { /* nada */ }
   }
   function readSettings() {
-    S.mode = document.querySelector('input[name=mode]:checked').value;
-    S.animIdx = parseInt($('animIdx').value, 10) || 0;
-    S.zooms = [num('z0', 100, 100, 150), num('z1', 106, 100, 150), num('z2', 112, 100, 150)];
+    S.group = document.querySelector('input[name=group]:checked').value;
+    S.zend = ZEND.map((d, k) => num(ZE_IDS[k], d, 100, 115));
+    S.kf = [num('z0', 100, 100, 115), num('z1', 106, 100, 115), num('z2', 112, 100, 115)];
     S.curve = $('curve').value;
     S.fit = $('fit').value;
     S.gap = num('gap', 0.2, 0, 2);
     S.tail = num('tail', 0.5, 0, 3);
-    $('bopts').hidden = S.mode !== 'B';
+    $('bopts').hidden = S.group !== 'B';
+    $('ze3').disabled = S.busy || S.group === 'B';
+    const l3 = document.querySelector('label[for=ze3]'); if (l3) l3.textContent = '4 · Paso 2' + (S.group === 'B' ? ' (usa los 3 de abajo)' : '');
+  }
+  function syncZoomInputs() { // muestra en las casillas el valor realmente usado (máximo 115 %)
+    ZE_IDS.forEach((id, k) => { $(id).value = S.zend[k]; });
+    ['z0', 'z1', 'z2'].forEach((id, k) => { $(id).value = S.kf[k]; });
+  }
+  function zoomText(i) {
+    if (S.group === 'B' && i === 3) return 'Zoom: ' + S.kf.join(' → ') + ' % (3 fotogramas clave)';
+    return S.zend[i] > 100 ? 'Zoom: 100 → ' + S.zend[i] + ' %' : 'Zoom: fija (100 %)';
+  }
+  function moves(i) { return (S.group === 'B' && i === 3) ? (S.kf[0] !== S.kf[1] || S.kf[1] !== S.kf[2]) : S.zend[i] > 100; }
+  function renderGroupHint() {
+    const l = S.lastGroup;
+    $('groupHint').textContent = l
+      ? 'Regla de tu prompt: el grupo de cada video es el contrario al del anterior. El último video que hice aquí fue grupo ' + l + ', así que el siguiente toca el ' + (l === 'A' ? 'B' : 'A') + '. Puedes cambiarlo.'
+      : 'Regla de tu prompt: el grupo de cada video es el contrario al del anterior. Aún no he hecho ninguno aquí; elige el que te toque.';
   }
 
   // ---------- imágenes ----------
@@ -212,8 +261,8 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       try { const small = await createImageBitmap(bmp, {resizeWidth: rw, resizeHeight: rh, resizeQuality: 'high'}); bmp.close(); bmp = small; }
       catch (e) { log('No se pudo reducir la imagen: ' + errText(e)); }
     }
-    if (bmp.width * bmp.height > 6e6) { // tope de memoria: ~6 megapíxeles por imagen
-      const f = Math.sqrt(6e6 / (bmp.width * bmp.height));
+    if (bmp.width * bmp.height > MAXPIX) { // tope de memoria: ~5 megapíxeles por imagen
+      const f = Math.sqrt(MAXPIX / (bmp.width * bmp.height));
       try { const small = await createImageBitmap(bmp, {resizeWidth: Math.round(bmp.width * f), resizeHeight: Math.round(bmp.height * f), resizeQuality: 'high'}); bmp.close(); bmp = small; }
       catch (e) { log('No se pudo reducir la imagen grande: ' + errText(e)); }
     }
@@ -228,27 +277,41 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       return 'rgb(' + Math.round(r / 4) + ',' + Math.round(g / 4) + ',' + Math.round(b / 4) + ')';
     } catch (e) { return '#211912'; }
   }
-  function isOdd(w, h) { return Math.abs(w / h - 9 / 16) > 0.02; }
-  async function setImage(i, file) {
+  function makeThumb(bmp, bg) { // miniatura chica (completa, sin recortar) para no gastar memoria con fotos grandes
     try {
-      const {bmp, ow, oh} = await loadBitmap(file, 1080, 1920);
-      if (S.bitmaps[i]) S.bitmaps[i].close();
-      S.bitmaps[i] = bmp; S.imgFiles[i] = file; S.imgInfo[i] = {ow, oh, bg: cornerColor(bmp)};
-      if (S.thumbUrls[i]) URL.revokeObjectURL(S.thumbUrls[i]);
-      S.thumbUrls[i] = URL.createObjectURL(file);
-      return true;
-    } catch (e) { S.pendingErr += ' ⚠ Imagen ' + (i + 1) + ': ' + errText(e); log('Imagen ' + (i + 1) + ': ' + errText(e)); return false; }
+      const c = document.createElement('canvas'); c.width = 136; c.height = 240; const x = c.getContext('2d');
+      x.fillStyle = bg || '#0c1319'; x.fillRect(0, 0, 136, 240);
+      const s = Math.min(136 / bmp.width, 240 / bmp.height), w = bmp.width * s, h = bmp.height * s;
+      x.drawImage(bmp, (136 - w) / 2, (240 - h) / 2, w, h);
+      return c.toDataURL('image/jpeg', 0.75);
+    } catch (e) { return ''; }
   }
-  async function pickImages(files) {
+  function isOdd(w, h) { return Math.abs(w / h - 9 / 16) > 0.02; }
+  async function makeImage(file) {
+    const {bmp, ow, oh} = await loadBitmap(file, 1080, 1920);
+    const bg = cornerColor(bmp);
+    return {id: ++uid, file, name: file.name, bmp, ow, oh, bg, thumb: makeThumb(bmp, bg), isNew: true};
+  }
+  function dropImage(im) { try { im.bmp.close(); } catch (e) { /* nada */ } }
+  async function addImages(files) {
     const list = Array.from(files).sort(natural);
     if (!list.length) return;
-    let msg = '';
-    if (list.length > COUNT) msg = ' Elegiste ' + list.length + '; usé solo las primeras ' + COUNT + '.';
-    else if (list.length < COUNT) msg = ' Puse ' + list.length + ' imagen(es) desde la posición 1; para cambiar una sola usa «Cambiar imagen» en su tarjeta.';
-    S.pendingErr = '';
-    setStatus('status1', 'Cargando imágenes…');
-    for (let k = 0; k < Math.min(list.length, COUNT); k++) await setImage(k, list[k]);
-    afterChange(msg);
+    let added = 0, skipped = 0, err = '';
+    for (let k = 0; k < list.length; k++) {
+      if (S.imgs.length >= COUNT) { skipped++; continue; }
+      setStatus('stImg', 'Cargando imagen ' + (k + 1) + ' de ' + list.length + '…');
+      try { S.imgs.push(await makeImage(list[k])); added++; renderImages(true); }
+      catch (e) { err += ' ⚠ ' + errText(e); log('Imagen «' + list[k].name + '»: ' + errText(e)); }
+    }
+    afterChange({where: 'stImg', msg: (added ? '✔ Agregué ' + added + ' ' + plural(added, 'imagen', 'imágenes') + '. Ya tienes ' + S.imgs.length + '.' : 'No agregué ninguna imagen.') + (skipped ? ' No cupieron ' + skipped + ': son 7 imágenes.' : ''), err});
+  }
+  async function replaceImage(i, file) {
+    setStatus('stImg', 'Cargando imagen…');
+    try {
+      const n = await makeImage(file); const old = S.imgs[i];
+      S.imgs[i] = n; dropImage(old);
+      afterChange({where: 'stImg', msg: '✔ Cambié la imagen ' + (i + 1) + '.'});
+    } catch (e) { afterChange({where: 'stImg', msg: '', err: '⚠ ' + errText(e)}); }
   }
 
   // ---------- audios ----------
@@ -257,26 +320,81 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     const ctx = new Ctx(1, 1, 44100);
     return await ctx.decodeAudioData(await blob.arrayBuffer());
   }
-  async function setAudio(i, blob, name) {
-    try {
-      const buf = await decodeBlob(blob);
-      if (!(buf.duration > 0.2)) throw new Error('El audio «' + name + '» está vacío o es muy corto.');
-      S.audBufs[i] = buf; S.audFiles[i] = blob; S.audNames[i] = name;
-      return true;
-    } catch (e) {
-      S.pendingErr += ' ⚠ No pude leer el audio «' + name + '»: ' + errText(e); log('Audio ' + (i + 1) + ': ' + errText(e)); return false;
+  async function readZip(file) { // lector mínimo de ZIP (sin compresión o deflate); devuelve [{name, blob}] solo de audios
+    const size = file.size;
+    if (size < 22) throw new Error('El ZIP «' + file.name + '» está vacío o dañado.');
+    const tailLen = Math.min(size, 65557);
+    const tail = new DataView(await file.slice(size - tailLen).arrayBuffer());
+    let eocd = -1;
+    for (let i = tailLen - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new Error('«' + file.name + '» no parece un ZIP válido.');
+    const total = tail.getUint16(eocd + 10, true), cdSize = tail.getUint32(eocd + 12, true), cdOff = tail.getUint32(eocd + 16, true);
+    if (total === 0xFFFF || cdOff === 0xFFFFFFFF || cdSize === 0xFFFFFFFF) throw new Error('El ZIP «' + file.name + '» es demasiado grande para abrirlo aquí.');
+    const cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
+    const dec = new TextDecoder('utf-8'), out = [];
+    let p = 0;
+    for (let k = 0; k < total && p + 46 <= cd.byteLength; k++) {
+      if (cd.getUint32(p, true) !== 0x02014b50) break;
+      const flags = cd.getUint16(p + 8, true), method = cd.getUint16(p + 10, true);
+      const csize = cd.getUint32(p + 20, true), nlen = cd.getUint16(p + 28, true), elen = cd.getUint16(p + 30, true), clen = cd.getUint16(p + 32, true), lho = cd.getUint32(p + 42, true);
+      const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nlen));
+      p += 46 + nlen + elen + clen;
+      if (name.endsWith('/') || /(^|\/)__MACOSX\//.test(name) || !AUD_EXT.test(name)) continue;
+      if (flags & 1) throw new Error('El ZIP «' + file.name + '» tiene contraseña.');
+      if (csize === 0xFFFFFFFF || lho === 0xFFFFFFFF) throw new Error('El ZIP «' + file.name + '» es demasiado grande para abrirlo aquí.');
+      const lh = new DataView(await file.slice(lho, lho + 30).arrayBuffer());
+      if (lh.byteLength < 30 || lh.getUint32(0, true) !== 0x04034b50) throw new Error('El ZIP «' + file.name + '» está dañado.');
+      const start = lho + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
+      const raw = file.slice(start, start + csize);
+      let blob;
+      if (method === 0) blob = raw;
+      else if (method === 8) {
+        if (typeof DecompressionStream !== 'function') throw new Error('Este Chrome no puede abrir ZIP comprimidos. Elige los audios sueltos.');
+        blob = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+      } else throw new Error('El ZIP «' + file.name + '» usa una compresión que no sé abrir.');
+      out.push({name: name.split('/').pop(), blob});
     }
+    return out;
   }
-  async function pickAudioFiles(files) {
-    const list = Array.from(files).sort(natural);
-    if (!list.length) return;
-    let msg = '';
-    if (list.length > COUNT) msg = ' Elegiste ' + list.length + '; usé solo los primeros ' + COUNT + '.';
-    else if (list.length < COUNT) msg = ' Puse ' + list.length + ' audio(s) desde la posición 1; para cambiar uno solo usa «Cambiar audio» en su tarjeta.';
-    S.pendingErr = '';
-    setStatus('status1', 'Leyendo audios…');
-    for (let k = 0; k < Math.min(list.length, COUNT); k++) await setAudio(k, list[k], list[k].name);
-    afterChange(msg);
+  async function expandAudioFiles(files) { // sueltos o dentro de ZIP → [{name, blob}]
+    const out = []; let err = '';
+    for (const f of files) {
+      if (/\.zip$/i.test(f.name) || f.type === 'application/zip' || f.type === 'application/x-zip-compressed') {
+        try {
+          const entries = await readZip(f);
+          if (!entries.length) err += ' ⚠ El ZIP «' + f.name + '» no trae audios.';
+          entries.forEach((e) => out.push({name: e.name, blob: e.blob, from: f.name}));
+        } catch (e) { err += ' ⚠ ' + errText(e); log('ZIP «' + f.name + '»: ' + errText(e)); }
+      } else out.push({name: f.name, blob: f});
+    }
+    return {items: out.sort(natural), err};
+  }
+  async function makeAudio(blob, name) {
+    const buf = await decodeBlob(blob);
+    if (!(buf.duration > 0.2)) throw new Error('El audio «' + name + '» está vacío o es muy corto.');
+    return {id: ++uid, blob, name, buf, isNew: true};
+  }
+  async function addAudios(files) {
+    setStatus('stAud', 'Leyendo archivos…');
+    const {items, err: zerr} = await expandAudioFiles(Array.from(files));
+    let added = 0, skipped = 0, err = zerr;
+    for (let k = 0; k < items.length; k++) {
+      if (S.auds.length >= COUNT) { skipped++; continue; }
+      setStatus('stAud', 'Leyendo audio ' + (k + 1) + ' de ' + items.length + '…');
+      try { S.auds.push(await makeAudio(items[k].blob, items[k].name + (items[k].from ? ' (del ZIP)' : ''))); added++; renderAudios(true); }
+      catch (e) { err += ' ⚠ No pude leer el audio «' + items[k].name + '»: ' + errText(e); log('Audio «' + items[k].name + '»: ' + errText(e)); }
+    }
+    afterChange({where: 'stAud', msg: (added ? '✔ Agregué ' + added + ' ' + plural(added, 'audio', 'audios') + '. Ya tienes ' + S.auds.length + '.' : 'No agregué ningún audio.') + (skipped ? ' No cupieron ' + skipped + ': son 7 audios.' : ''), err});
+  }
+  async function replaceAudio(i, file) {
+    setStatus('stAud', 'Leyendo audio…');
+    try {
+      const {items, err} = await expandAudioFiles([file]);
+      if (!items.length) throw new Error(err.replace(/^ ⚠ /, '') || 'No encontré audio en ese archivo.');
+      const n = await makeAudio(items[0].blob, items[0].name); const old = S.auds[i];
+      stopOne(); S.auds[i] = n;
+      afterChange({where: 'stAud', msg: '✔ Cambié el audio ' + (i + 1) + '.'});
+    } catch (e) { afterChange({where: 'stAud', msg: '', err: '⚠ ' + errText(e)}); }
   }
   async function readVoiceDb() {
     if (!('indexedDB' in window)) throw new Error('Este navegador no tiene almacenamiento local.');
@@ -301,52 +419,74 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     } finally { db.close(); }
   }
   async function pickVoice() {
-    S.pendingErr = '';
-    setStatus('status1', 'Buscando audios de la app de voz…');
+    setStatus('stAud', 'Buscando audios de la app de voz…');
     try {
-      const recs = await readVoiceDb();
-      const byIdx = {};
-      recs.forEach((r) => { if (r && Number.isInteger(r.index) && r.blob) byIdx[r.index] = r; });
-      const found = Object.keys(byIdx).length;
-      if (!found) throw new Error('NO_DB');
-      let loaded = 0;
-      for (let k = 0; k < COUNT; k++) if (byIdx[k]) { if (await setAudio(k, byIdx[k].blob, 'boxeo_0' + (k + 1) + '.wav (app de voz)')) loaded++; }
-      afterChange(loaded < COUNT ? ' Solo encontré ' + loaded + ' de ' + COUNT + ' audios; genera los que faltan en la app de voz o elígelos del cel.' : '');
+      const recs = (await readVoiceDb()).filter((r) => r && Number.isInteger(r.index) && r.blob).sort((a, b) => a.index - b.index);
+      if (!recs.length) throw new Error('NO_DB');
+      const nuevos = []; let err = '';
+      for (const r of recs.slice(0, COUNT)) {
+        try { nuevos.push(await makeAudio(r.blob, 'boxeo_' + String(r.index + 1).padStart(2, '0') + '.wav (app de voz)')); }
+        catch (e) { err += ' ⚠ No pude leer el audio ' + (r.index + 1) + ' de la app de voz: ' + errText(e); log('Voz ' + (r.index + 1) + ': ' + errText(e)); }
+      }
+      if (!nuevos.length) throw new Error('No pude leer ningún audio de la app de voz.');
+      stopOne(); S.auds = nuevos;
+      const falt = recs.length < 7 ? ' La app de voz tenía solo ' + recs.length + '; si faltan, genera los demás allá o agrégalos del cel.' : '';
+      afterChange({where: 'stAud', msg: '✔ Traje ' + nuevos.length + ' ' + plural(nuevos.length, 'audio', 'audios') + ' de la app de voz (reemplazaron los anteriores).' + falt, err});
     } catch (e) {
-      if (e.message === 'NO_DB') setStatus('status1', 'No encontré audios de la app de voz en este Chrome. Genera los 7 en la app de voz (desde esta misma página web) o usa «Elegir audios del cel».', 'warn');
-      else setStatus('status1', 'No pude leer la app de voz: ' + errText(e), 'error');
+      if (e.message === 'NO_DB') setStatus('stAud', 'No encontré audios de la app de voz en este Chrome. Genera los audios en la app de voz (desde esta misma página web) o usa «Agregar audios o ZIP».', 'warn');
+      else setStatus('stAud', 'No pude leer la app de voz: ' + errText(e), 'error');
       log('Voz: ' + errText(e));
     }
+  }
+  // escuchar un audio suelto
+  const one = {ctx: null, src: null, a: null};
+  function stopOne() {
+    if (one.src) { try { one.src.onended = null; one.src.stop(); } catch (e) { /* ya parado */ } }
+    if (one.ctx) { try { one.ctx.close(); } catch (e) { /* nada */ } }
+    one.ctx = one.src = one.a = null;
+  }
+  async function playOne(a) {
+    const same = one.a === a; stopOne(); stopPreview();
+    if (same) { renderAudios(); return; }
+    const Ctx = window.AudioContext || window.webkitAudioContext; const ctx = new Ctx(); one.ctx = ctx; one.a = a;
+    try { await ctx.resume(); } catch (e) { /* ignorar */ }
+    const src = ctx.createBufferSource(); src.buffer = a.buf; src.connect(ctx.destination); one.src = src;
+    src.onended = () => { if (one.src === src) { stopOne(); renderAudios(); } };
+    src.start(); renderAudios();
   }
 
   // ---------- línea de tiempo ----------
   function computeTimeline() {
     readSettings();
-    if (S.audBufs.some((b) => !b)) { S.tl = null; return; }
-    const starts = [], ends = [], durs = S.audBufs.map((b) => b.duration);
-    let t = 0;
-    for (let i = 0; i < COUNT; i++) { starts.push(t); t += durs[i] + (i < COUNT - 1 ? S.gap : S.tail); ends.push(t); }
-    S.tl = {starts, ends, durs, total: t, frames: Math.max(1, Math.ceil(t * FPS - 1e-6))};
+    if (S.imgs.length !== COUNT || S.auds.length !== COUNT) { S.tl = null; return; }
+    const items = []; let t = 0;
+    for (let i = 0; i < COUNT; i++) {
+      const dur = S.auds[i].buf.duration + (i < COUNT - 1 ? S.gap : S.tail);
+      items.push({img: S.imgs[i], aud: S.auds[i], start: t, end: t + dur}); t += dur;
+    }
+    S.tl = {items, events: items.map((it) => ({buf: it.aud.buf, start: it.start})), total: t, frames: Math.max(1, Math.ceil(t * FPS - 1e-6))};
   }
-  function imageAt(t) { const e = S.tl.ends; for (let i = 0; i < COUNT; i++) if (t < e[i]) return i; return COUNT - 1; }
+  function imageAt(t) { const it = S.tl.items; for (let i = 0; i < it.length; i++) if (t < it[i].end) return i; return it.length - 1; }
   function ease(p) { return S.curve === 'lineal' ? p : (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2); }
   function zoomAt(i, t) {
-    if (S.mode !== 'B' || i !== S.animIdx) return 1;
-    const a = S.tl.starts[i], b = S.tl.ends[i];
-    const u = clamp((t - a) / (b - a), 0, 1);
-    const z = S.zooms.map((v) => v / 100);
-    if (u < 0.5) return z[0] + (z[1] - z[0]) * ease(u * 2);
-    return z[1] + (z[2] - z[1]) * ease((u - 0.5) * 2);
+    const it = S.tl.items[i];
+    const u = clamp((t - it.start) / (it.end - it.start), 0, 1);
+    if (S.group === 'B' && i === 3) { // grupo B, imagen 4: 3 fotogramas clave (inicio, mitad, final)
+      const z = S.kf.map((v) => v / 100);
+      return u < 0.5 ? z[0] + (z[1] - z[0]) * ease(u * 2) : z[1] + (z[2] - z[1]) * ease((u - 0.5) * 2);
+    }
+    const e = S.zend[i] / 100;
+    return e <= 1 ? 1 : 1 + (e - 1) * ease(u);
   }
   function drawFrame(ctx, w, h, t) {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
     if (!S.tl) return;
-    const i = imageAt(t), bmp = S.bitmaps[i];
+    const i = imageAt(t), im = S.tl.items[i].img, bmp = im.bmp;
     if (!bmp) return;
     const z = zoomAt(i, t);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     if (S.fit === 'contain' && isOdd(bmp.width, bmp.height)) { // imagen completa, centrada, con fondo del color de sus esquinas
-      ctx.fillStyle = (S.imgInfo[i] && S.imgInfo[i].bg) || '#211912'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = im.bg || '#211912'; ctx.fillRect(0, 0, w, h);
       const sc = Math.min(w / bmp.width, h / bmp.height) * z, dw = bmp.width * sc, dh = bmp.height * sc;
       ctx.drawImage(bmp, (w - dw) / 2, (h - dh) / 2, dw, dh);
       return;
@@ -356,70 +496,100 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     ctx.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, 0, 0, w, h);
   }
 
-  // ---------- interfaz: tarjetas, tabla, estado ----------
-  function renderSlots() {
-    const box = $('slots'); box.textContent = '';
-    for (let i = 0; i < COUNT; i++) {
-      const slot = document.createElement('div'); slot.className = 'slot';
-      const th = document.createElement('div'); th.className = 'thumb';
-      if (S.thumbUrls[i]) { const im = document.createElement('img'); im.src = S.thumbUrls[i]; im.alt = 'Imagen ' + (i + 1); th.appendChild(im); } else th.textContent = 'Sin imagen';
-      const info = document.createElement('div'); info.className = 'slotinfo';
-      const st = document.createElement('strong'); st.textContent = (i + 1) + ' · ' + NAMES[i]; info.appendChild(st);
-      const m1 = document.createElement('div'); m1.className = 'meta ' + (S.imgFiles[i] ? 'ok' : 'miss');
-      const inf = S.imgInfo[i];
-      m1.textContent = S.imgFiles[i] ? 'Imagen: ' + S.imgFiles[i].name + (inf ? ' · ' + inf.ow + '×' + inf.oh + (isOdd(inf.ow, inf.oh) ? ' · no es 9:16 → ' + (S.fit === 'contain' ? 'se ajusta completa' : 'se recorta') : '') : '') : 'Imagen: falta';
-      const m2 = document.createElement('div'); m2.className = 'meta ' + (S.audBufs[i] ? 'ok' : 'miss');
-      m2.textContent = S.audBufs[i] ? 'Audio: ' + S.audNames[i] + ' · ' + S.audBufs[i].duration.toFixed(1) + ' s' : 'Audio: falta';
-      const bt = document.createElement('div'); bt.className = 'slotbtns';
-      const b1 = document.createElement('button'); b1.className = 'secondary small'; b1.textContent = 'Cambiar imagen'; b1.disabled = S.busy;
-      b1.onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = async () => { if (inp.files[0]) { S.pendingErr = ''; setStatus('status1', 'Cargando imagen…'); await setImage(i, inp.files[0]); afterChange(''); } }; inp.click(); };
-      const b2 = document.createElement('button'); b2.className = 'secondary small'; b2.textContent = 'Cambiar audio'; b2.disabled = S.busy;
-      b2.onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*,.wav,.mp3,.m4a,.ogg'; inp.onchange = async () => { if (inp.files[0]) { S.pendingErr = ''; setStatus('status1', 'Leyendo audio…'); await setAudio(i, inp.files[0], inp.files[0].name); afterChange(''); } }; inp.click(); };
-      bt.append(b1, b2); info.append(m1, m2, bt); slot.append(th, info); box.appendChild(slot);
-    }
+  // ---------- interfaz: listas, tabla, estado ----------
+  function renderImages(keep) {
+    const box = $('imgList'); box.textContent = '';
+    $('imgCount').textContent = S.imgs.length ? '(' + S.imgs.length + ' de ' + COUNT + ')' : '';
+    $('clearImgs').disabled = S.busy || !S.imgs.length;
+    if (!S.imgs.length) { box.appendChild(el('p', 'note', 'Todavía no hay imágenes. Toca «Agregar imágenes».')); return; }
+    S.imgs.forEach((im, i) => {
+      const card = el('div', 'slot' + (im.isNew ? ' new' : '') + (moves(i) ? ' anim' : '')); if (!keep) im.isNew = false;
+      const th = el('div', 'thumb');
+      if (im.thumb) { const g = el('img'); g.src = im.thumb; g.alt = 'Imagen ' + (i + 1); th.appendChild(g); } else th.textContent = 'Sin vista';
+      const info = el('div', 'slotinfo');
+      info.appendChild(el('strong', '', 'Imagen ' + (i + 1) + ' · ' + NAMES[i]));
+      info.appendChild(el('div', 'meta ok', im.name + ' · ' + im.ow + '×' + im.oh + (isOdd(im.ow, im.oh) ? ' · no es 9:16 → ' + (S.fit === 'contain' ? 'se ajusta completa' : 'se recorta') : '')));
+      info.appendChild(el('div', 'meta ' + (S.auds[i] ? 'ok' : 'miss'), S.auds[i] ? 'Audio ' + (i + 1) + ': ' + S.auds[i].buf.duration.toFixed(1) + ' s' : '⚠ Falta el audio ' + (i + 1)));
+      info.appendChild(el('div', 'meta' + (moves(i) ? ' ok' : ''), (moves(i) ? '⟳ ' : '') + zoomText(i)));
+      const bt = el('div', 'slotbtns');
+      bt.append(
+        btn('↑', 'secondary small', () => { if (moveItem(S.imgs, i, -1)) afterChange(); }, 'Subir la imagen ' + (i + 1), i === 0),
+        btn('↓', 'secondary small', () => { if (moveItem(S.imgs, i, 1)) afterChange(); }, 'Bajar la imagen ' + (i + 1), i === S.imgs.length - 1),
+        btn('Cambiar', 'secondary small', () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => { if (inp.files[0]) replaceImage(i, inp.files[0]); }; inp.click(); }, 'Cambiar la imagen ' + (i + 1)),
+        btn('Quitar', 'danger small', () => { dropImage(im); S.imgs.splice(i, 1); afterChange({where: 'stImg', msg: 'Quité la imagen ' + (i + 1) + '. Ahora hay ' + S.imgs.length + '.'}); }, 'Quitar la imagen ' + (i + 1))
+      );
+      card.append(th, info, bt); box.appendChild(card);
+    });
   }
+  function renderAudios(keep) {
+    const box = $('audList'); box.textContent = '';
+    $('audCount').textContent = S.auds.length ? '(' + S.auds.length + ' de ' + COUNT + ')' : '';
+    $('clearAuds').disabled = S.busy || !S.auds.length;
+    if (!S.auds.length) { box.appendChild(el('p', 'note', 'Todavía no hay audios.')); return; }
+    S.auds.forEach((a, i) => {
+      const card = el('div', 'slot' + (a.isNew ? ' new' : '')); if (!keep) a.isNew = false;
+      const badge = el('div', 'badge', String(i + 1));
+      const info = el('div', 'slotinfo');
+      info.appendChild(el('strong', '', 'Audio ' + (i + 1) + ' · ' + NAMES[i] + ' · ' + a.buf.duration.toFixed(1) + ' s'));
+      info.appendChild(el('div', 'meta ok', a.name));
+      info.appendChild(el('div', 'meta ' + (S.imgs[i] ? '' : 'miss'), S.imgs[i] ? 'Va con la imagen ' + (i + 1) : '⚠ Aún no hay imagen ' + (i + 1)));
+      const bt = el('div', 'slotbtns');
+      bt.append(
+        btn(one.a === a ? '■ Parar' : '▶ Escuchar', 'secondary small', () => { playOne(a); }, 'Escuchar el audio ' + (i + 1)),
+        btn('↑', 'secondary small', () => { if (moveItem(S.auds, i, -1)) afterChange(); }, 'Subir el audio ' + (i + 1), i === 0),
+        btn('↓', 'secondary small', () => { if (moveItem(S.auds, i, 1)) afterChange(); }, 'Bajar el audio ' + (i + 1), i === S.auds.length - 1),
+        btn('Cambiar', 'secondary small', () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*,.wav,.mp3,.m4a,.aac,.ogg'; inp.onchange = () => { if (inp.files[0]) replaceAudio(i, inp.files[0]); }; inp.click(); }, 'Cambiar el audio ' + (i + 1)),
+        btn('Quitar', 'danger small', () => { if (one.a === a) stopOne(); S.auds.splice(i, 1); afterChange({where: 'stAud', msg: 'Quité el audio ' + (i + 1) + '. Ahora hay ' + S.auds.length + '.'}); }, 'Quitar el audio ' + (i + 1))
+      );
+      info.appendChild(bt); card.append(badge, info); box.appendChild(card);
+    });
+  }
+  function moveItem(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return false; const t = arr[i]; arr[i] = arr[j]; arr[j] = t; return true; }
   function tableText() {
     if (!S.tl) return '';
-    const L = ['#\tNombre\tInicio\tFin\tDura'];
-    for (let i = 0; i < COUNT; i++) L.push((i + 1) + '\t' + NAMES[i] + '\t' + fmt(S.tl.starts[i]) + '\t' + fmt(S.tl.ends[i]) + '\t' + (S.tl.ends[i] - S.tl.starts[i]).toFixed(1) + ' s');
+    const L = ['#\tParte\tInicio\tFin\tDura\tZoom'];
+    S.tl.items.forEach((it, i) => L.push((i + 1) + '\t' + NAMES[i] + '\t' + fmt(it.start) + '\t' + fmt(it.end) + '\t' + (it.end - it.start).toFixed(1) + ' s\t' + zoomText(i).replace('Zoom: ', '')));
     L.push('Total\t\t\t' + fmt(S.tl.total) + '\t' + S.tl.total.toFixed(1) + ' s');
     return L.join('\n');
   }
   function renderTable() {
     const box = $('tableBox'); box.textContent = '';
-    if (!S.tl) { const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Aparecen cuando estén los 7 audios.'; box.appendChild(p); $('copyTable').disabled = true; return; }
+    if (!S.tl) { box.appendChild(el('p', 'note', 'Aparecen cuando estén las 7 imágenes y los 7 audios.')); $('copyTable').disabled = true; return; }
     const tb = document.createElement('table');
     const hr = tb.insertRow();
     ['#', 'Parte', 'Inicio', 'Fin', 'Dura'].forEach((h, k) => { const th = document.createElement('th'); th.textContent = h; if (k >= 2) th.className = 'num'; hr.appendChild(th); });
-    for (let i = 0; i < COUNT; i++) {
+    S.tl.items.forEach((it, i) => {
       const r = tb.insertRow();
-      const cells = [String(i + 1), NAMES[i] + (S.mode === 'B' && i === S.animIdx ? ' ⟳' : ''), fmt(S.tl.starts[i]), fmt(S.tl.ends[i]), (S.tl.ends[i] - S.tl.starts[i]).toFixed(1) + ' s'];
-      cells.forEach((c, k) => { const td = r.insertCell(); td.textContent = c; if (k >= 2) td.className = 'num'; });
-    }
+      [String(i + 1), NAMES[i] + (moves(i) ? ' ⟳' : ''), fmt(it.start), fmt(it.end), (it.end - it.start).toFixed(1) + ' s'].forEach((c, k) => { const td = r.insertCell(); td.textContent = c; if (k >= 2) td.className = 'num'; });
+    });
     const r = tb.insertRow(); const td = r.insertCell(); td.colSpan = 3; td.textContent = 'Total'; td.style.fontWeight = '700';
     const t1 = r.insertCell(); t1.className = 'num'; t1.textContent = fmt(S.tl.total); t1.style.fontWeight = '700';
     const t2 = r.insertCell(); t2.className = 'num'; t2.textContent = S.tl.total.toFixed(1) + ' s';
     box.appendChild(tb); $('copyTable').disabled = false;
   }
-  function missingList() {
-    const m = [];
-    for (let i = 0; i < COUNT; i++) { if (!S.bitmaps[i]) m.push('imagen ' + (i + 1)); }
-    for (let i = 0; i < COUNT; i++) { if (!S.audBufs[i]) m.push('audio ' + (i + 1)); }
-    return m;
+  function problems() {
+    const block = [], ni = S.imgs.length, na = S.auds.length;
+    if (!ni && !na) block.push('Todavía no hay imágenes ni audios.');
+    else {
+      if (ni < COUNT) block.push('Faltan imágenes: tienes ' + ni + ' de ' + COUNT + '.');
+      if (na < COUNT) block.push('Faltan audios: tienes ' + na + ' de ' + COUNT + '.');
+    }
+    return {block, warn: []};
   }
-  function afterChange(extra) {
-    computeTimeline(); renderSlots(); renderTable(); stopPreview(); updatePreviewUi();
-    const miss = missingList(), pe = S.pendingErr; S.pendingErr = '';
-    if (miss.length) { setStatus('status1', 'Faltan: ' + miss.join(', ') + '.' + (extra || '') + pe, pe ? 'error' : 'warn'); setStatus('status2', 'Falta cargar imágenes y audios.'); }
-    else { setStatus('status1', 'Listo: 7 imágenes y 7 audios. Duración total ' + fmt(S.tl.total) + '.' + (extra || '') + pe, pe ? 'error' : 'good'); setStatus('status2', 'Todo listo. Toca «Crear video».'); }
-    $('create').disabled = S.busy || miss.length > 0;
+  function afterChange(note) {
+    computeTimeline(); renderImages(); renderAudios(); renderTable(); renderGroupHint(); stopPreview(); updatePreviewUi();
+    if (note) setStatus(note.where, (note.msg || '') + (note.err || ''), note.err ? 'error' : 'good');
+    const P = problems();
+    if (P.block.length) { setStatus('status1', P.block.join(' '), 'warn'); setStatus('status2', 'Falta cargar imágenes y audios.'); }
+    else { setStatus('status1', 'Listo: 7 imágenes y 7 audios. Duración total ' + fmt(S.tl.total) + '.', 'good'); setStatus('status2', 'Todo listo. Toca «Crear video».'); }
+    $('create').disabled = S.busy || P.block.length > 0;
   }
 
   // ---------- vista previa ----------
-  const pv = {ctx: null, playing: false, t0: 0, pos: 0, raf: 0, nodes: [], aud: null};
+  const pv = {ctx: null, playing: false, t0: 0, pos: 0, raf: 0, nodes: []};
   function pvDraw(t) { drawFrame($('pvCanvas').getContext('2d'), 270, 480, t); $('pvSlider').value = S.tl ? Math.round(1000 * t / S.tl.total) : 0; $('pvTime').textContent = fmt(t) + ' / ' + fmt(S.tl ? S.tl.total : 0); }
   function updatePreviewUi() {
-    const ok = !!S.tl && !S.bitmaps.some((b) => !b);
+    const ok = !!S.tl;
     $('pvPlay').disabled = !ok || S.busy; $('pvSlider').disabled = !ok || S.busy;
     if (ok) pvDraw(clamp(pv.pos, 0, S.tl.total - 0.001)); else { const c = $('pvCanvas').getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, 270, 480); $('pvTime').textContent = '0:00.0 / 0:00.0'; }
   }
@@ -431,16 +601,16 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   }
   async function startPreview() {
     if (!S.tl) return;
-    stopPreview();
+    stopPreview(); stopOne();
     if (pv.pos >= S.tl.total - 0.05) pv.pos = 0;
     const Ctx = window.AudioContext || window.webkitAudioContext;
     const ctx = new Ctx(); pv.ctx = ctx;
     try { await ctx.resume(); } catch (e) { /* ignorar */ }
     const t0 = ctx.currentTime + 0.1; pv.t0 = t0; const p = pv.pos;
-    for (let i = 0; i < COUNT; i++) {
-      const a = S.tl.starts[i], b = a + S.audBufs[i].duration;
+    for (const ev of S.tl.events) {
+      const a = ev.start, b = a + ev.buf.duration;
       if (b <= p) continue;
-      const src = ctx.createBufferSource(); src.buffer = S.audBufs[i]; src.connect(ctx.destination);
+      const src = ctx.createBufferSource(); src.buffer = ev.buf; src.connect(ctx.destination);
       if (a >= p) src.start(t0 + (a - p)); else src.start(t0, p - a);
       pv.nodes.push(src);
     }
@@ -533,7 +703,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     const total = Math.ceil(S.tl.total * rate);
     const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const ctx = new Ctx(1, total, rate);
-    for (let i = 0; i < COUNT; i++) { const src = ctx.createBufferSource(); src.buffer = S.audBufs[i]; src.connect(ctx.destination); src.start(S.tl.starts[i]); }
+    for (const ev of S.tl.events) { const src = ctx.createBufferSource(); src.buffer = ev.buf; src.connect(ctx.destination); src.start(ev.start); }
     const out = await ctx.startRendering();
     return out.getChannelData(0);
   }
@@ -771,7 +941,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       drawFrame(ctx, W, H, 0);
       rec.start(1000);
       const t0 = actx.currentTime + 0.1;
-      const nodes = S.audBufs.map((b, i) => { const s = actx.createBufferSource(); s.buffer = b; s.connect(dest); s.start(t0 + S.tl.starts[i]); return s; });
+      const nodes = S.tl.events.map((ev) => { const s = actx.createBufferSource(); s.buffer = ev.buf; s.connect(dest); s.start(t0 + ev.start); return s; });
       const total = S.tl.total;
       await new Promise((resolve, reject) => {
         const tick = () => {
@@ -807,16 +977,18 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   let wakeLock = null;
   function setBusy(b) {
     S.busy = b;
-    ['pickImgs', 'pickVoice', 'pickAud', 'checkDev', 'fit', 'method', 'res', 'bitrate', 'gap', 'tail', 'animIdx', 'curve', 'z0', 'z1', 'z2'].forEach((id) => { $(id).disabled = b; });
-    document.querySelectorAll('input[name=mode]').forEach((r) => { r.disabled = b; });
-    $('create').disabled = b || missingList().length > 0; $('cancel').disabled = !b;
-    renderSlots(); updatePreviewUi();
+    ['pickImgs', 'pickVoice', 'pickAud', 'checkDev', 'fit', 'method', 'res', 'bitrate', 'gap', 'tail', 'curve', 'z0', 'z1', 'z2'].concat(ZE_IDS).forEach((id) => { $(id).disabled = b; });
+    document.querySelectorAll('input[name=group]').forEach((r) => { r.disabled = b; });
+    readSettings();
+    $('create').disabled = b || problems().block.length > 0; $('cancel').disabled = !b;
+    if (b) stopOne();
+    renderImages(); renderAudios(); updatePreviewUi();
   }
   function setProgress(p, msg) { $('bar').style.width = Math.round(clamp(p, 0, 1) * 100) + '%'; if (msg) setStatus('status2', msg); }
   async function createVideo() {
     if (S.busy) return;
     readSettings(); computeTimeline(); saveSettings();
-    if (!S.tl || missingList().length) { setStatus('status2', 'Faltan imágenes o audios.', 'warn'); return; }
+    if (!S.tl || problems().block.length) { setStatus('status2', 'Revisa las imágenes y los audios. ' + problems().block.join(' '), 'warn'); return; }
     stopPreview(); S.cancel = false; setBusy(true); $('result').hidden = true; setProgress(0, 'Empezando…');
     const t0 = performance.now();
     let wasHidden = false; const onVisBusy = () => { if (document.hidden) { wasHidden = true; log('Pantalla oculta durante el trabajo'); } else if (navigator.wakeLock) { navigator.wakeLock.request('screen').then((w) => { if (S.busy && !document.hidden) wakeLock = w; else { try { w.release(); } catch (e) { /* nada */ } } }).catch(() => { /* nada */ }); } };
@@ -864,7 +1036,8 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   function showResult(res, note) {
     if (S.outUrl) URL.revokeObjectURL(S.outUrl);
     S.outBlob = res.blob; S.outUrl = URL.createObjectURL(res.blob);
-    S.outName = 'video_boxeo_grupo' + S.mode + '.' + res.ext;
+    S.outName = 'video_boxeo_grupo' + S.group + '.' + res.ext;
+    try { localStorage.setItem(LAST_KEY, S.group); } catch (e) { /* nada */ } S.lastGroup = S.group; renderGroupHint();
     const v = $('outVideo'); v.src = S.outUrl;
     const info = $('outInfo'); info.textContent = '';
     const lines = [res.method + ' · ' + (res.blob.size / 1048576).toFixed(1) + ' MB'];
@@ -884,22 +1057,40 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     showDiag();
   }
   function diagText() {
-    const L = ['App: Video v4', 'UA: ' + navigator.userAgent, 'Contexto seguro: ' + window.isSecureContext, 'Protocolo: ' + location.protocol,
+    const L = ['App: Video v6', 'UA: ' + navigator.userAgent, 'Contexto seguro: ' + window.isSecureContext, 'Protocolo: ' + location.protocol,
       'VideoEncoder: ' + (typeof VideoEncoder), 'AudioEncoder: ' + (typeof AudioEncoder), 'MediaRecorder: ' + (typeof MediaRecorder),
-      'Ajustes: modo ' + S.mode + ', imagen animada ' + (S.animIdx + 1) + ', zooms ' + S.zooms.join('/') + ', curva ' + S.curve + ', pausas ' + S.gap + '/' + S.tail,
+      'Ajustes: grupo ' + S.group + ', ' + S.imgs.length + ' imágenes, ' + S.auds.length + ' audios, zoom final ' + S.zend.join('/') + ', fotogramas clave imagen 4 ' + S.kf.join('/') + ', curva ' + S.curve + ', pausas ' + S.gap + '/' + S.tail,
       'Duración total: ' + (S.tl ? S.tl.total.toFixed(2) + ' s, ' + S.tl.frames + ' fotogramas' : '—'), '--- registro ---'];
     return L.concat(S.diag).join('\n');
   }
   function showDiag() { $('diagWrap').hidden = false; $('diagBox').value = diagText(); }
 
   // ---------- eventos ----------
+  // casillas del zoom final de cada imagen (se crean antes de conectar los eventos)
+  ZEND.forEach((d, k) => {
+    const f = el('div', 'field'); const l = el('label', '', (k + 1) + ' · ' + NAMES[k]); l.htmlFor = 'ze' + k;
+    const inp = el('input'); inp.id = 'ze' + k; inp.type = 'number'; inp.inputMode = 'decimal'; inp.min = '100'; inp.max = '115'; inp.step = '1'; inp.value = String(d);
+    f.append(l, inp); $('zoomGrid').appendChild(f);
+  });
   $('pickImgs').onclick = () => $('fImgs').click();
   $('pickAud').onclick = () => $('fAud').click();
   $('pickVoice').onclick = pickVoice;
-  $('fImgs').onchange = async (e) => { const f = e.target.files; await pickImages(f); e.target.value = ''; };
-  $('fAud').onchange = async (e) => { const f = e.target.files; await pickAudioFiles(f); e.target.value = ''; };
-  document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', () => { readSettings(); saveSettings(); computeTimeline(); renderTable(); updatePreviewUi(); }));
-  ['animIdx', 'curve', 'z0', 'z1', 'z2', 'gap', 'tail', 'method', 'res', 'bitrate', 'fit'].forEach((id) => $(id).addEventListener('change', () => { readSettings(); saveSettings(); computeTimeline(); renderSlots(); renderTable(); stopPreview(); updatePreviewUi(); }));
+  $('fImgs').onchange = async (e) => { const f = Array.from(e.target.files); e.target.value = ''; await addImages(f); };
+  $('fAud').onchange = async (e) => { const f = Array.from(e.target.files); e.target.value = ''; await addAudios(f); };
+  $('clearImgs').onclick = () => {
+    if (!S.imgs.length) return;
+    if (!confirm('¿Quitar las ' + S.imgs.length + ' imágenes de la lista?')) return;
+    S.imgs.forEach(dropImage); S.imgs = [];
+    afterChange({where: 'stImg', msg: 'Lista de imágenes vacía.'});
+  };
+  $('clearAuds').onclick = () => {
+    if (!S.auds.length) return;
+    if (!confirm('¿Quitar los ' + S.auds.length + ' audios de la lista?')) return;
+    stopOne(); S.auds = [];
+    afterChange({where: 'stAud', msg: 'Lista de audios vacía.'});
+  };
+  ['curve', 'z0', 'z1', 'z2', 'gap', 'tail', 'method', 'res', 'bitrate', 'fit'].concat(ZE_IDS).forEach((id) => $(id).addEventListener('change', () => { readSettings(); syncZoomInputs(); saveSettings(); afterChange(); }));
+  document.querySelectorAll('input[name=group]').forEach((r) => r.addEventListener('change', () => { readSettings(); afterChange(); }));
   $('checkDev').onclick = async () => { if (S.busy) return; setStatus('status2', 'Revisando tu cel…'); try { await checkDevice(); } catch (e) { setStatus('status2', 'No pude revisar: ' + errText(e), 'error'); } };
   $('pvPlay').onclick = () => { if (pv.playing) { stopPreview(); } else startPreview(); };
   $('pvSlider').oninput = () => { if (!S.tl) return; const was = pv.playing; stopPreview(); pv.pos = S.tl.total * $('pvSlider').value / 1000; pvDraw(pv.pos); if (was) startPreview(); };
@@ -912,15 +1103,13 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   window.addEventListener('beforeunload', (e) => { if (S.busy) { e.preventDefault(); e.returnValue = ''; } });
 
   // ---------- arranque ----------
-  for (let i = 0; i < COUNT; i++) { const o = document.createElement('option'); o.value = String(i); o.textContent = (i + 1) + ' · ' + NAMES[i]; $('animIdx').appendChild(o); }
-  $('animIdx').value = '3';
-  restoreSettings(); readSettings(); renderSlots(); renderTable(); updatePreviewUi();
+  restoreSettings(); readSettings(); syncZoomInputs(); afterChange();
   (function embedHint() {
     let emb = false;
     try { emb = ['about:', 'content:', 'file:'].includes(location.protocol) || window.self !== window.top; } catch (e) { emb = true; }
     if (emb) { setStatus('status1', 'Ojo: esta página está abierta dentro de otra app o desde un archivo. Ábrela desde su dirección de GitHub Pages en Chrome para que funcione completa.', 'warn'); log('Página incrustada o file:'); }
   })();
-  if (TEST) window.__VIDEO_TEST__ = {S, computeTimeline, zoomAt, imageAt, buildMp4, drawFrame, readSettings};
+  if (TEST) window.__VIDEO_TEST__ = {S, computeTimeline, zoomAt, imageAt, buildMp4, drawFrame, readSettings, readZip, problems};
 })();
 </script>
 </body>
