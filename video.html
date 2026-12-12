@@ -43,7 +43,12 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--accent);font-weight:6
 #diagBox{width:100%;min-height:150px;margin-top:8px;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace}
 footer{margin-top:18px;color:var(--muted);font-size:.82rem}
 @media(min-width:700px){.slots{grid-template-columns:1fr 1fr}}
+.mkc{margin:10px 0}.mkc label{margin:0 0 4px;font-size:.92rem}
+.mkc textarea{width:100%;min-height:78px;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:inherit;resize:vertical}
+.mkc textarea:read-only{opacity:.6}
+#mk{border:1px solid #8a7436;border-radius:11px;padding:10px;background:#15212b;margin:4px 0 12px}#mk>summary{font-size:1.02rem}
 </style>
+<script type="importmap">{"imports":{"onnxruntime-web":"https://esm.sh/onnxruntime-web@1.18.0"}}</script>
 </head>
 <body>
 <main>
@@ -79,8 +84,25 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
 
   <section class="panel">
     <h2>2. Audios <span id="audCount" class="count"></span></h2>
+    <details id="mk" open>
+      <summary>Crear los audios escribiendo el texto</summary>
+      <p class="note">Escribe o pega tus 7 textos, uno en cada cuadro. También puedes pegar los 7 juntos en el cuadro 1 (con «1) … 7)» o separados por una línea en blanco) y se reparten solos. La voz se crea en tu cel: no usa claves y no sube nada. La primera vez se descarga la voz (unos 63 MB): mejor con Wi-Fi. Escribe los números con letras («uno, dos», no «1-2»).</p>
+      <div class="row2">
+        <div class="field"><label for="mkVoice">Voz</label><select id="mkVoice"></select></div>
+        <div class="field"><label for="mkSpeed">Velocidad</label><select id="mkSpeed"><option value="1">Normal (1.0)</option><option value="0.95">Un poco más lenta (0.95)</option><option value="0.9">Más lenta (0.90)</option><option value="0.85">Lenta (0.85)</option><option value="0.8">Muy lenta (0.80)</option></select></div>
+      </div>
+      <div class="mkc"><label for="mkText0">Audio 1 · Gancho</label><textarea id="mkText0" rows="3" placeholder="Escribe o pega el texto del audio 1"></textarea></div><div class="mkc"><label for="mkText1">Audio 2 · Qué es</label><textarea id="mkText1" rows="3" placeholder="Escribe o pega el texto del audio 2"></textarea></div><div class="mkc"><label for="mkText2">Audio 3 · Paso 1</label><textarea id="mkText2" rows="3" placeholder="Escribe o pega el texto del audio 3"></textarea></div><div class="mkc"><label for="mkText3">Audio 4 · Paso 2</label><textarea id="mkText3" rows="3" placeholder="Escribe o pega el texto del audio 4"></textarea></div><div class="mkc"><label for="mkText4">Audio 5 · Paso 3</label><textarea id="mkText4" rows="3" placeholder="Escribe o pega el texto del audio 5"></textarea></div><div class="mkc"><label for="mkText5">Audio 6 · Error</label><textarea id="mkText5" rows="3" placeholder="Escribe o pega el texto del audio 6"></textarea></div><div class="mkc"><label for="mkText6">Audio 7 · Cierre</label><textarea id="mkText6" rows="3" placeholder="Escribe o pega el texto del audio 7"></textarea></div>
+      <div class="actions">
+        <button id="mkGo">Crear los 7 audios</button>
+        <button id="mkCancel" class="secondary" disabled>Cancelar</button>
+        <button id="mkClear" class="secondary">Borrar textos</button>
+      </div>
+      <div class="bar" aria-hidden="true"><div id="mkBar"></div></div>
+      <div id="mkStatus" class="status" role="status" aria-live="polite">Escribe tus 7 textos y toca «Crear los 7 audios».</div>
+      <p class="note">Al terminar, los 7 audios se ponen solos en orden (el 1 con la imagen 1, y así hasta el 7) y también quedan guardados para la app de voz. Es la misma voz y el mismo motor de la app de voz. Mientras crea, la pantalla puede ir lenta: es normal.</p>
+    </details>
     <div class="actions">
-      <button id="pickVoice">Traer de la app de voz</button>
+      <button id="pickVoice" class="secondary">Traer de la app de voz</button>
       <button id="pickAud" class="secondary">Agregar audios o ZIP</button>
       <button id="clearAuds" class="secondary">Vaciar</button>
     </div>
@@ -164,7 +186,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       <textarea id="diagBox" readonly aria-label="Diagnóstico"></textarea>
     </details>
   </section>
-  <footer>Video v7. Todo se procesa en este navegador. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y audios no se guardan al cerrar la página.</footer>
+  <footer>Video v8. Todo se procesa en este navegador. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. La voz para crear audios se descarga de internet la primera vez (Hugging Face y un CDN) y se genera en tu cel. Las imágenes y audios no se guardan al cerrar la página; los textos y los audios creados sí quedan guardados en este Chrome.</footer>
 </main>
 
 <script>
@@ -191,6 +213,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     diag: []
   };
   let uid = 0;
+  const mk = {voice: 'es_MX-ald-medium', speed: 0.9, busy: false, cancel: false, good: null, mods: {}, cats: {}, engine: null, delay: 0, failAt: -1};
 
   // ---------- utilidades ----------
   function log(msg) { S.diag.push(new Date().toISOString().slice(11, 19) + ' ' + msg); if (S.diag.length > 200) S.diag.shift(); }
@@ -201,7 +224,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
   function num(id, def, a, b) { const v = parseFloat(String($(id).value).replace(',', '.')); return Number.isFinite(v) ? clamp(v, a, b) : def; }
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
-  function btn(label, cls, onclick, aria, disabled) { const b = el('button', cls, label); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.disabled = S.busy || !!disabled; b.onclick = onclick; return b; }
+  function btn(label, cls, onclick, aria, disabled) { const b = el('button', cls, label); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.disabled = S.busy || mk.busy || !!disabled; b.onclick = onclick; return b; }
   function plural(n, one, many) { return n === 1 ? one : many; }
 
   const ZE_IDS = [0, 1, 2, 3, 4, 5, 6].map((k) => 'ze' + k);
@@ -580,6 +603,255 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     src.start(); renderAudios();
   }
 
+
+  // ---------- crear los audios escribiendo el texto (mismo motor y voz que la app de voz) ----------
+  const MK_TEXT_KEY = 'voz_boxeo_texts_v2', MK_VOICE_KEY = 'voz_boxeo_settings_v1';
+  const MK_LABELS = {'es_MX-ald-medium': 'Ald (México)', 'es_MX-claude-high': 'Claude (México)', 'es_ES-davefx-medium': 'Davefx (España)'};
+  const MK_ENGINES = [
+    {label: 'vits-web 1.0.3 (jsDelivr)', url: 'https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/+esm'},
+    {label: 'piper-tts-web 1.0.4 (jsDelivr)', url: 'https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/+esm'},
+    {label: 'piper-tts-web 1.0.4 (esm.sh)', url: 'https://esm.sh/@mintplex-labs/piper-tts-web@1.0.4?external=onnxruntime-web'}
+  ];
+  function mkTexts() { return Array.from({length: COUNT}, (_, i) => $('mkText' + i).value || ''); }
+  function mkSaveTexts() { try { localStorage.setItem(MK_TEXT_KEY, JSON.stringify(mkTexts())); } catch (e) { /* sin guardar */ } }
+  function mkSaveVoice() { try { localStorage.setItem(MK_VOICE_KEY, JSON.stringify({voice: mk.voice, speed: mk.speed})); } catch (e) { /* sin guardar */ } }
+  function mkVoiceOptions(ids) {
+    const sel = $('mkVoice'), list = [];
+    ids.forEach((id) => { if (id && list.indexOf(id) === -1) list.push(id); });
+    if (list.indexOf(mk.voice) === -1) list.unshift(mk.voice);
+    sel.replaceChildren(...list.map((id) => { const o = document.createElement('option'); o.value = id; o.textContent = MK_LABELS[id] || id; return o; }));
+    sel.value = mk.voice;
+  }
+  function mkRestore() {
+    try {
+      const raw = localStorage.getItem(MK_TEXT_KEY);
+      if (raw) { const a = JSON.parse(raw); if (Array.isArray(a)) a.slice(0, COUNT).forEach((v, i) => { $('mkText' + i).value = typeof v === 'string' ? v : ''; }); }
+    } catch (e) { /* sin textos guardados */ }
+    try {
+      const o = JSON.parse(localStorage.getItem(MK_VOICE_KEY) || 'null');
+      if (o && typeof o.voice === 'string' && o.voice) mk.voice = o.voice;
+      if (o && typeof o.speed === 'number' && o.speed >= 0.7 && o.speed <= 1.1) mk.speed = o.speed;
+    } catch (e) { /* ajustes por defecto */ }
+    mkVoiceOptions(Object.keys(MK_LABELS));
+    $('mkSpeed').value = String(mk.speed);
+    if ($('mkSpeed').value !== String(mk.speed)) { mk.speed = 0.9; $('mkSpeed').value = '0.9'; }
+  }
+  function mkStripNum(line) { return line.replace(/^\s*(?:(?:audio|parte)\s*)?\d{1,2}\s*[.)\]:-]\s*/i, '').trim(); }
+  function mkSplit(raw) {
+    const nonEmpty = raw.split('\n').filter((l) => l.trim());
+    const numbered = nonEmpty.length > 1 && nonEmpty.every((l) => /^\s*(?:(?:audio|parte)\s*)?\d{1,2}\s*[.)\]:-]\s*/i.test(l));
+    let pieces;
+    if (numbered) pieces = nonEmpty.map(mkStripNum);
+    else if (/\n\s*\n/.test(raw)) pieces = raw.split(/\n\s*\n+/).map((b) => mkStripNum(b.replace(/\n+/g, ' ')));
+    else pieces = nonEmpty.map(mkStripNum);
+    return pieces.map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  }
+  function mkTrySplit(elm) { // si pegas los 7 juntos, se reparten solos
+    const raw = (elm.value || '').replace(/\r/g, '').trim();
+    if (!raw || raw.indexOf('\n') === -1) return false;
+    const pieces = mkSplit(raw);
+    if (pieces.length !== COUNT) return false;
+    pieces.forEach((t, i) => { $('mkText' + i).value = t; });
+    return true;
+  }
+  // ajuste de velocidad sin cambiar el tono (mismo método que la app de voz)
+  function wavParse(buf) {
+    const v = new DataView(buf);
+    if (v.byteLength < 44) return null;
+    const tag = (p) => String.fromCharCode(v.getUint8(p), v.getUint8(p + 1), v.getUint8(p + 2), v.getUint8(p + 3));
+    if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return null;
+    let pos = 12, fmt = null, dataPos = -1, dataLen = 0;
+    while (pos + 8 <= v.byteLength) {
+      const id = tag(pos); let size = v.getUint32(pos + 4, true);
+      if (id === 'fmt ') fmt = {format: v.getUint16(pos + 8, true), ch: v.getUint16(pos + 10, true), sr: v.getUint32(pos + 12, true), bits: v.getUint16(pos + 22, true)};
+      else if (id === 'data') { dataPos = pos + 8; if (size === 0xFFFFFFFF || dataPos + size > v.byteLength) size = v.byteLength - dataPos; dataLen = size; break; }
+      pos += 8 + size + (size & 1);
+    }
+    if (!fmt || dataPos < 0 || fmt.ch < 1 || !fmt.sr) return null;
+    const is16 = fmt.bits === 16 && (fmt.format === 1 || fmt.format === 0xFFFE), is32f = fmt.bits === 32 && (fmt.format === 3 || fmt.format === 0xFFFE);
+    if (!is16 && !is32f) return null;
+    const bps = fmt.bits / 8, frames = Math.floor(dataLen / (bps * fmt.ch));
+    if (frames < 1) return null;
+    const out = new Float32Array(frames);
+    for (let i = 0; i < frames; i++) {
+      let sm = 0;
+      for (let c = 0; c < fmt.ch; c++) { const p = dataPos + (i * fmt.ch + c) * bps; sm += is16 ? v.getInt16(p, true) / 32768 : v.getFloat32(p, true); }
+      out[i] = sm / fmt.ch;
+    }
+    return {sr: fmt.sr, samples: out};
+  }
+  function wavEncode16(samples, sr) {
+    const n = samples.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) { const x = Math.max(-1, Math.min(1, samples[i])); v.setInt16(44 + i * 2, x < 0 ? Math.round(x * 32768) : Math.round(x * 32767), true); }
+    return new Blob([buf], {type: 'audio/wav'});
+  }
+  function wavStretch(x, rate, sr) { // superposición sincronizada (SOLA): cambia la duración sin cambiar el tono
+    const frame = Math.max(64, Math.round(0.03 * sr)), Ss = frame >> 1, Sa = Ss * rate, ov = frame - Ss, K = Math.round(0.01 * sr), dec = 4;
+    if (x.length < frame * 4) return x;
+    const out = new Float32Array(Math.ceil(x.length / rate) + frame * 4);
+    for (let i = 0; i < frame; i++) out[i] = x[i];
+    let outPos = Ss, inPos = Sa, end = frame;
+    for (;;) {
+      const base = Math.round(inPos);
+      if (base + K + frame >= x.length) break;
+      let best = 0, bestScore = -Infinity;
+      for (let k = -K; k <= K; k++) {
+        const st = base + k; if (st < 0) continue;
+        let numr = 0, en = 1e-9;
+        for (let i = 0; i < ov; i += dec) { const b = x[st + i]; numr += out[outPos + i] * b; en += b * b; }
+        const score = numr / Math.sqrt(en);
+        if (score > bestScore) { bestScore = score; best = k; }
+      }
+      const st = base + best;
+      for (let i = 0; i < ov; i++) { const wt = i / ov; out[outPos + i] = out[outPos + i] * (1 - wt) + x[st + i] * wt; }
+      for (let i = ov; i < frame; i++) out[outPos + i] = x[st + i];
+      end = outPos + frame; outPos += Ss; inPos += Sa;
+    }
+    return out.subarray(0, end);
+  }
+  async function wavSpeed(blob, rate) {
+    if (rate === 1) return {blob, adjusted: true};
+    try {
+      const wav = wavParse(await blob.arrayBuffer());
+      if (!wav) return {blob, adjusted: false};
+      return {blob: wavEncode16(wavStretch(wav.samples, rate, wav.sr), wav.sr), adjusted: true};
+    } catch (e) { return {blob, adjusted: false}; }
+  }
+  // motor de voz: se prueban 3 fuentes en orden (igual que la app de voz)
+  function mkTestWav(text) { // solo con ?test=1: tono cuya duración depende del texto
+    const sr = 22050, secs = Math.min(6, 0.4 + text.length * 0.01), n = Math.round(sr * secs), f = 200 + (text.length % 7) * 40;
+    const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = 0.3 * Math.sin(2 * Math.PI * f * i / sr);
+    return wavEncode16(a, sr);
+  }
+  async function mkImport(src) {
+    if (mk.mods[src.label]) return mk.mods[src.label];
+    const mod = await import(src.url);
+    if (!mod || typeof mod.predict !== 'function') throw new Error('no se encontró predict() en el motor');
+    mk.mods[src.label] = mod; return mod;
+  }
+  async function mkCatalog(src, mod) {
+    if (Object.prototype.hasOwnProperty.call(mk.cats, src.label)) return mk.cats[src.label];
+    mk.cats[src.label] = null;
+    if (typeof mod.voices !== 'function') return null;
+    let list; try { list = await mod.voices(); } catch (e) { log(src.label + ': voices() falló: ' + errText(e)); return null; }
+    let keys = [];
+    if (Array.isArray(list)) keys = list.map((v) => typeof v === 'string' ? v : (v && (v.key || v.id || v.name))).filter(Boolean);
+    else if (list && typeof list === 'object') keys = Object.keys(list);
+    if (!keys.length) return null;
+    mk.cats[src.label] = keys;
+    const es = keys.filter((k) => /^es_/.test(k));
+    if (es.length) { const known = Object.keys(MK_LABELS).filter((k) => es.indexOf(k) !== -1); mkVoiceOptions(known.concat(es.filter((k) => known.indexOf(k) === -1))); }
+    return keys;
+  }
+  async function mkCheckVoice(src, mod) {
+    const keys = await mkCatalog(src, mod);
+    if (!keys || keys.indexOf(mk.voice) !== -1) return;
+    throw new Error('la voz ' + mk.voice + ' no está en el catálogo de este motor. Voces en español: ' + (keys.filter((k) => /^es_/.test(k)).join(', ') || 'ninguna'));
+  }
+  function mkProgress(p) {
+    if (p && p.total > 0) {
+      const pct = Math.min(100, Math.round(p.loaded * 100 / p.total)), file = String(p.url || '').split('?')[0].split('/').pop() || 'archivo';
+      setStatus('mkStatus', 'Descargando ' + file + ': ' + pct + '% (' + (p.loaded / 1048576).toFixed(1) + ' de ' + (p.total / 1048576).toFixed(1) + ' MB)…');
+    }
+  }
+  async function mkPredict(config, cb) {
+    const order = mk.good ? MK_ENGINES.filter((x) => x.label === mk.good).concat(MK_ENGINES.filter((x) => x.label !== mk.good)) : MK_ENGINES;
+    const problems = [];
+    for (const src of order) {
+      try {
+        if (!mk.mods[src.label]) setStatus('mkStatus', 'Cargando el motor de voz (' + src.label + '). La primera vez también se descarga la voz (63 MB) y archivos de pronunciación…');
+        const mod = await mkImport(src);
+        await mkCheckVoice(src, mod);
+        const blob = await mod.predict(config, cb);
+        mk.good = src.label; return blob;
+      } catch (e) {
+        problems.push(src.label + ': ' + errText(e)); log('Voz ' + src.label + ': ' + errText(e));
+        if (mk.good === src.label) throw e;
+      }
+    }
+    const err = new Error('No se pudo crear la voz con ninguno de los motores. Revisa tu internet (mejor con Wi-Fi) y vuelve a intentar. Detalle: ' + problems.join(' | '));
+    err.detail = problems; throw err;
+  }
+  function mkEngine() {
+    if (mk.engine) return mk.engine;
+    mk.engine = TEST
+      ? {predict: async ({text}) => { await sleep(mk.delay || 25); if (mk.failAt >= 0 && text === mk.failText) throw new Error('fallo simulado'); return mkTestWav(text); }}
+      : {predict: mkPredict};
+    return mk.engine;
+  }
+  function mkReadable(err) {
+    const msg = (err && err.message) ? err.message : String(err || 'Error desconocido'), detail = ' [Detalle: ' + msg.slice(0, 300) + ']';
+    let t;
+    if (/^No se pudo (cargar|crear|generar)|^El texto/.test(msg)) t = msg;
+    else if (/memory|alloc|out of memory/i.test(msg)) t = 'el teléfono no tuvo memoria suficiente. Cierra otras apps y vuelve a intentar.' + detail;
+    else if (/opfs|getdirectory/i.test(msg)) t = 'el almacenamiento local del navegador no está disponible. Abre la página desde HTTPS, en Chrome normal y no en incógnito.' + detail;
+    else if (/fetch|network|failed to load|networkerror|load failed/i.test(msg)) t = 'no se pudo descargar o arrancar un archivo del motor de voz (no siempre es tu internet).' + detail;
+    else if (/wasm|onnx|webassembly|runtime/i.test(msg)) t = 'falló el motor local de voz.' + detail;
+    else t = msg;
+    let emb = false; try { emb = /^(about|content|file):$/.test(location.protocol) || window.self !== window.top; } catch (e) { emb = true; }
+    return t + (!TEST && emb ? ' IMPORTANTE: esta página está abierta dentro de otra app o desde un archivo, y ahí el navegador bloquea la descarga de la voz. Ábrela desde su dirección de GitHub Pages en Chrome.' : '');
+  }
+  async function mkDbPut(rec) { // guarda el audio en el mismo almacén que usa la app de voz
+    const db = await new Promise((res, rej) => {
+      const r = indexedDB.open(VOICE_DB, 1);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(VOICE_STORE)) r.result.createObjectStore(VOICE_STORE, {keyPath: 'index'}); };
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error || new Error('No pude abrir el almacenamiento.')); r.onblocked = () => rej(new Error('almacenamiento bloqueado'));
+    });
+    try { await new Promise((res, rej) => { const tx = db.transaction(VOICE_STORE, 'readwrite'); tx.objectStore(VOICE_STORE).put(rec); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('guardado cancelado')); }); }
+    finally { db.close(); }
+  }
+  function mkSetBusy(b) {
+    mk.busy = b;
+    ['mkGo', 'mkVoice', 'mkSpeed', 'mkClear', 'pickVoice', 'pickAud'].forEach((id) => { $(id).disabled = b || S.busy; });
+    for (let i = 0; i < COUNT; i++) $('mkText' + i).readOnly = b;
+    $('mkCancel').disabled = !b;
+    $('clearAuds').disabled = b || S.busy || !S.auds.length;
+    $('create').disabled = b || S.busy || problems().block.length > 0;
+    renderImages(true); renderAudios(true);
+  }
+  async function mkGenerate() {
+    if (mk.busy || S.busy) return;
+    const texts = mkTexts(), empty = texts.findIndex((t) => !t.trim());
+    if (empty !== -1) { setStatus('mkStatus', 'Falta el texto del audio ' + (empty + 1) + '. Escribe los 7 antes de crear.', 'error'); $('mkText' + empty).focus(); return; }
+    stopOne(); stopPreview(); mk.cancel = false; mkSetBusy(true); $('mkBar').style.width = '0%';
+    const useVoice = mk.voice, useSpeed = mk.speed, made = []; let lastSecs = 0, speedFailed = false;
+    try {
+      const tts = mkEngine();
+      for (let i = 0; i < COUNT; i++) {
+        if (mk.cancel) break;
+        setStatus('mkStatus', 'Creando el audio ' + (i + 1) + ' de 7 (la pantalla puede ir lenta; es normal)…' + (lastSecs ? ' El anterior tardó ' + lastSecs + ' s.' : ''));
+        const t0 = performance.now();
+        const blob = await tts.predict({text: texts[i], voiceId: useVoice}, mkProgress);
+        lastSecs = Math.round((performance.now() - t0) / 1000);
+        if (!(blob instanceof Blob) || blob.size === 0) throw new Error('El texto ' + (i + 1) + ' devolvió un audio vacío.');
+        const adj = await wavSpeed(blob, useSpeed); if (!adj.adjusted) speedFailed = true;
+        made.push({index: i, blob: adj.blob, sourceText: texts[i], voice: useVoice, speed: useSpeed, createdAt: new Date().toISOString()});
+        $('mkBar').style.width = Math.round(((i + 1) / COUNT) * 100) + '%';
+        await sleep(0);
+      }
+      if (mk.cancel) { setStatus('mkStatus', 'Cancelado. No cambié los audios que ya tenías.', 'warn'); }
+      else {
+        const nuevos = [];
+        for (const r of made) nuevos.push(await makeAudio(r.blob, 'boxeo_' + String(r.index + 1).padStart(2, '0') + '.wav (creado aquí)'));
+        let saveErr = '';
+        for (const r of made) { try { await mkDbPut(r); } catch (e) { saveErr = ' (No pude guardarlos para la app de voz, pero aquí ya están listos.)'; log('Guardar audio ' + (r.index + 1) + ': ' + errText(e)); } }
+        stopOne(); S.auds = nuevos; mk.busy = false;
+        const msg = '✔ Creé los 7 audios con la voz ' + (MK_LABELS[useVoice] || useVoice) + ' y los puse en orden.' + (speedFailed ? ' Aviso: no pude ajustar la velocidad en algún audio; quedó a velocidad normal.' : '') + saveErr;
+        setStatus('mkStatus', msg, speedFailed ? 'warn' : 'good');
+        afterChange({where: 'stAud', msg: '✔ Creé los 7 audios escribiendo el texto (reemplazaron los anteriores).' + saveErr});
+      }
+    } catch (e) {
+      log('Crear audios: ' + errText(e) + (e && e.detail ? ' | ' + e.detail.join(' | ') : ''));
+      setStatus('mkStatus', 'No pude crear los audios: ' + mkReadable(e) + ' Abajo, en «Detalle técnico», puedes copiar el diagnóstico.', 'error');
+      showDiag();
+    } finally { mkSetBusy(false); }
+  }
+
   // ---------- línea de tiempo ----------
   function computeTimeline() {
     readSettings();
@@ -716,7 +988,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     const P = problems();
     if (P.block.length) { setStatus('status1', P.block.join(' '), 'warn'); setStatus('status2', 'Falta cargar imágenes y audios.'); }
     else { setStatus('status1', 'Listo: 7 imágenes y 7 audios. Duración total ' + fmt(S.tl.total) + '.', 'good'); setStatus('status2', 'Todo listo. Toca «Crear video».'); }
-    $('create').disabled = S.busy || P.block.length > 0;
+    $('create').disabled = S.busy || mk.busy || P.block.length > 0;
   }
 
   // ---------- vista previa ----------
@@ -1112,7 +1384,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   let wakeLock = null;
   function setBusy(b) {
     S.busy = b;
-    ['pickImgs', 'pickVoice', 'pickAud', 'checkDev', 'fit', 'encOn', 'encTop', 'encBottom', 'encSides', 'encTitleY', 'encSame', 'method', 'res', 'bitrate', 'gap', 'tail', 'curve', 'z0', 'z1', 'z2'].concat(ZE_IDS).forEach((id) => { $(id).disabled = b; });
+    ['pickImgs', 'pickVoice', 'pickAud', 'checkDev', 'mkGo', 'mkVoice', 'mkSpeed', 'mkClear', 'fit', 'encOn', 'encTop', 'encBottom', 'encSides', 'encTitleY', 'encSame', 'method', 'res', 'bitrate', 'gap', 'tail', 'curve', 'z0', 'z1', 'z2'].concat(ZE_IDS).forEach((id) => { $(id).disabled = b; });
     document.querySelectorAll('input[name=group]').forEach((r) => { r.disabled = b; });
     readSettings();
     $('create').disabled = b || problems().block.length > 0; $('cancel').disabled = !b;
@@ -1121,7 +1393,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   }
   function setProgress(p, msg) { $('bar').style.width = Math.round(clamp(p, 0, 1) * 100) + '%'; if (msg) setStatus('status2', msg); }
   async function createVideo() {
-    if (S.busy) return;
+    if (S.busy || mk.busy) return;
     readSettings(); computeTimeline(); saveSettings();
     if (!S.tl || problems().block.length) { setStatus('status2', 'Revisa las imágenes y los audios. ' + problems().block.join(' '), 'warn'); return; }
     stopPreview(); S.cancel = false; setBusy(true); $('result').hidden = true; setProgress(0, 'Empezando…');
@@ -1192,10 +1464,11 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     showDiag();
   }
   function diagText() {
-    const L = ['App: Video v7', 'UA: ' + navigator.userAgent, 'Contexto seguro: ' + window.isSecureContext, 'Protocolo: ' + location.protocol,
+    const L = ['App: Video v8', 'UA: ' + navigator.userAgent, 'Contexto seguro: ' + window.isSecureContext, 'Protocolo: ' + location.protocol,
       'VideoEncoder: ' + (typeof VideoEncoder), 'AudioEncoder: ' + (typeof AudioEncoder), 'MediaRecorder: ' + (typeof MediaRecorder),
       'Ajustes: grupo ' + S.group + ', ' + S.imgs.length + ' imágenes, ' + S.auds.length + ' audios, zoom final ' + S.zend.join('/') + ', fotogramas clave imagen 4 ' + S.kf.join('/') + ', curva ' + S.curve + ', pausas ' + S.gap + '/' + S.tail,
       'Encuadre: ' + (S.enc.on ? 'sí' : 'no') + ' (arriba ' + S.enc.top + ' %, abajo ' + S.enc.bottom + ' %, lados ' + S.enc.sides + ' %, título ' + S.enc.titleY + ' %, misma altura ' + (S.enc.same ? 'sí' : 'no') + ') · imágenes encuadradas: ' + S.imgs.filter((im) => im.an && im.an.ok).length + ' de ' + S.imgs.length,
+      'Voz: motor ' + (mk.good || '—') + ', voz ' + mk.voice + ', velocidad ' + mk.speed,
       'Duración total: ' + (S.tl ? S.tl.total.toFixed(2) + ' s, ' + S.tl.frames + ' fotogramas' : '—'), '--- registro ---'];
     return L.concat(S.diag).join('\n');
   }
@@ -1211,6 +1484,16 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   $('pickImgs').onclick = () => $('fImgs').click();
   $('pickAud').onclick = () => $('fAud').click();
   $('pickVoice').onclick = pickVoice;
+  mkRestore();
+  for (let i = 0; i < COUNT; i++) $('mkText' + i).addEventListener('input', () => {
+    if (!mk.busy && mkTrySplit($('mkText' + i))) { mkSaveTexts(); setStatus('mkStatus', 'Se repartieron los 7 textos, uno en cada cuadro.', 'good'); return; }
+    mkSaveTexts();
+  });
+  $('mkVoice').addEventListener('change', () => { mk.voice = $('mkVoice').value; mkSaveVoice(); setStatus('mkStatus', 'Cambiaste la voz: toca «Crear los 7 audios» para hacerlos otra vez.', 'good'); });
+  $('mkSpeed').addEventListener('change', () => { mk.speed = parseFloat($('mkSpeed').value) || 1; mkSaveVoice(); setStatus('mkStatus', 'Cambiaste la velocidad: toca «Crear los 7 audios» para hacerlos otra vez.', 'good'); });
+  $('mkGo').onclick = mkGenerate;
+  $('mkCancel').onclick = () => { if (mk.busy) { mk.cancel = true; $('mkCancel').disabled = true; setStatus('mkStatus', 'Cancelación pedida. Termino el audio en curso y no empiezo el siguiente.'); } };
+  $('mkClear').onclick = () => { if (mk.busy) return; for (let i = 0; i < COUNT; i++) $('mkText' + i).value = ''; mkSaveTexts(); setStatus('mkStatus', 'Textos borrados.', 'good'); };
   $('fImgs').onchange = async (e) => { const f = Array.from(e.target.files); e.target.value = ''; await addImages(f); };
   $('fAud').onchange = async (e) => { const f = Array.from(e.target.files); e.target.value = ''; await addAudios(f); };
   $('clearImgs').onclick = () => {
@@ -1245,7 +1528,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     try { emb = ['about:', 'content:', 'file:'].includes(location.protocol) || window.self !== window.top; } catch (e) { emb = true; }
     if (emb) { setStatus('status1', 'Ojo: esta página está abierta dentro de otra app o desde un archivo. Ábrela desde su dirección de GitHub Pages en Chrome para que funcione completa.', 'warn'); log('Página incrustada o file:'); }
   })();
-  if (TEST) window.__VIDEO_TEST__ = {S, encLayout, analyzeImage, computeTimeline, zoomAt, imageAt, buildMp4, drawFrame, readSettings, readZip, problems};
+  if (TEST) window.__VIDEO_TEST__ = {S, mk, mkGenerate, mkTexts, wavSpeed, wavParse, encLayout, analyzeImage, computeTimeline, zoomAt, imageAt, buildMp4, drawFrame, readSettings, readZip, problems};
 })();
 </script>
 </body>
