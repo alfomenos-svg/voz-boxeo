@@ -48,7 +48,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
 <body>
 <main>
   <h1>Video de Boxeo</h1>
-  <p class="sub">Pon tus 7 imágenes y tus 7 audios (una imagen por audio, en el mismo orden). La app calcula cuánto dura cada imagen, aplica el zoom de tu guía y baja el video vertical 1080×1920 a 30 fps. Todo pasa en tu cel; no se sube nada.</p>
+  <p class="sub">Pon tus 7 imágenes y tus 7 audios (una imagen por audio, en el mismo orden). La app acomoda cada imagen dentro de la zona segura 9:16, calcula cuánto dura, aplica el zoom de tu guía y baja el video vertical 1080×1920 a 30 fps. Todo pasa en tu cel; no se sube nada.</p>
 
   <section class="panel">
     <h2>1. Imágenes <span id="imgCount" class="count"></span></h2>
@@ -60,7 +60,21 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     <p class="note">Son 7, una por audio y en este orden: 1 gancho, 2 qué es, 3 paso 1, 4 paso 2, 5 paso 3, 6 error, 7 cierre. Puedes elegir varias a la vez; se agregan al final de la lista (no reemplazan las que ya tienes). Si el orden no es el correcto, usa ↑ ↓.</p>
     <div id="stImg" class="status" role="status" aria-live="polite"></div>
     <div id="imgList" class="slots"></div>
-    <div class="field" style="margin-top:12px"><label for="fit">Si una imagen no es vertical 9:16</label><select id="fit"><option value="contain" selected>Ajustar completa, con fondo del color de sus esquinas (recomendado)</option><option value="cover">Llenar la pantalla recortando</option></select></div>
+    <h3>Encuadre 9:16 (zona segura)</h3>
+    <label class="check"><input type="checkbox" id="encOn" checked><span>Acomodar cada imagen dentro de la zona segura</span></label>
+    <div id="encOpts">
+      <p class="note">Pasa tus imágenes de Flow a 1080×1920: la app encuentra el título arriba y la figura abajo, y los mete dentro de los márgenes. Todo se hace en tu cel: no usa IA y las imágenes no se suben a ningún lado.</p>
+      <div class="row2">
+        <div class="field"><label for="encTop">Libre arriba (%)</label><input id="encTop" type="number" inputmode="decimal" min="0" max="30" step="0.5" value="12"></div>
+        <div class="field"><label for="encBottom">Libre abajo (%)</label><input id="encBottom" type="number" inputmode="decimal" min="0" max="40" step="0.5" value="20"></div>
+        <div class="field"><label for="encSides">Libre a los lados (%)</label><input id="encSides" type="number" inputmode="decimal" min="0" max="30" step="0.5" value="10"></div>
+        <div class="field"><label for="encTitleY">Altura del título (%)</label><input id="encTitleY" type="number" inputmode="decimal" min="5" max="40" step="0.5" value="17"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="encSame" checked><span>Poner el título a la misma altura en todas las imágenes, para que no salte de una a otra en el video.</span></label>
+      <label class="check"><input type="checkbox" id="encRef"><span>Mostrar la referencia de TikTok en la vista previa (línea amarilla)</span></label>
+      <p class="note">La referencia son medidas de un tercero para anuncios, no oficiales: arriba 12.5 %, abajo 34.4 %, lados 11.1 %. Los márgenes de arriba son los de tu layout actual; cámbialos cuando termines tu prueba en TikTok: la página los recuerda. El zoom agranda todo el cuadro desde el centro, como en VN, así que con zooms altos el título se acerca al borde de arriba.</p>
+    </div>
+    <div class="field" style="margin-top:12px"><label for="fit">Si una imagen no se puede encuadrar (o apagas el encuadre) y no es vertical 9:16</label><select id="fit"><option value="contain" selected>Ajustar completa, con fondo del color de sus esquinas (recomendado)</option><option value="cover">Llenar la pantalla recortando</option></select></div>
   </section>
 
   <section class="panel">
@@ -150,7 +164,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       <textarea id="diagBox" readonly aria-label="Diagnóstico"></textarea>
     </details>
   </section>
-  <footer>Video v6. Todo se procesa en este navegador. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y audios no se guardan al cerrar la página.</footer>
+  <footer>Video v7. Todo se procesa en este navegador. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y audios no se guardan al cerrar la página.</footer>
 </main>
 
 <script>
@@ -172,6 +186,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   const S = {
     imgs: [], auds: [], group: 'A', lastGroup: '',
     zend: ZEND.slice(), kf: KF.slice(), fit: 'contain', curve: 'suave', gap: 0.2, tail: 0.5,
+    enc: {on: true, top: 12, bottom: 20, sides: 10, titleY: 17, same: true, ref: false},
     tl: null, busy: false, cancel: false, outUrl: null, outBlob: null, outName: 'video_boxeo.mp4',
     diag: []
   };
@@ -193,7 +208,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   function saveSettings() {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-        zend: S.zend, kf: S.kf, fit: S.fit, curve: S.curve, gap: S.gap, tail: S.tail,
+        zend: S.zend, kf: S.kf, fit: S.fit, curve: S.curve, gap: S.gap, tail: S.tail, enc: S.enc,
         method: $('method').value, res: $('res').value, bitrate: $('bitrate').value
       }));
     } catch (e) { /* sin almacenamiento: no pasa nada */ }
@@ -207,6 +222,10 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
         if (Array.isArray(o.zend) && o.zend.length === COUNT) ZE_IDS.forEach((id, k) => { if (Number.isFinite(o.zend[k])) $(id).value = clamp(o.zend[k], 100, 115); });
         if (Array.isArray(o.kf) && o.kf.length === 3) ['z0', 'z1', 'z2'].forEach((id, k) => { if (Number.isFinite(o.kf[k])) $(id).value = clamp(o.kf[k], 100, 115); });
         if (o.curve === 'suave' || o.curve === 'lineal') $('curve').value = o.curve;
+        if (o.enc && typeof o.enc === 'object') {
+          $('encOn').checked = o.enc.on !== false; $('encSame').checked = o.enc.same !== false; $('encRef').checked = !!o.enc.ref;
+          [['encTop', 'top', 0, 30], ['encBottom', 'bottom', 0, 40], ['encSides', 'sides', 0, 30], ['encTitleY', 'titleY', 5, 40]].forEach(([id, k, a, b]) => { if (Number.isFinite(o.enc[k])) $(id).value = clamp(o.enc[k], a, b); });
+        }
         if (Number.isFinite(o.gap)) $('gap').value = o.gap;
         if (Number.isFinite(o.tail)) $('tail').value = o.tail;
         ['method', 'res', 'bitrate'].forEach((id) => { if (o[id] && Array.from($(id).options).some((op) => op.value === String(o[id]))) $(id).value = o[id]; });
@@ -220,6 +239,8 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     S.kf = [num('z0', 100, 100, 115), num('z1', 106, 100, 115), num('z2', 112, 100, 115)];
     S.curve = $('curve').value;
     S.fit = $('fit').value;
+    S.enc = {on: $('encOn').checked, top: num('encTop', 12, 0, 30), bottom: num('encBottom', 20, 0, 40), sides: num('encSides', 10, 0, 30), titleY: num('encTitleY', 17, 5, 40), same: $('encSame').checked, ref: $('encRef').checked};
+    $('encOpts').hidden = !S.enc.on;
     S.gap = num('gap', 0.2, 0, 2);
     S.tail = num('tail', 0.5, 0, 3);
     $('bopts').hidden = S.group !== 'B';
@@ -229,6 +250,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   function syncZoomInputs() { // muestra en las casillas el valor realmente usado (máximo 115 %)
     ZE_IDS.forEach((id, k) => { $(id).value = S.zend[k]; });
     ['z0', 'z1', 'z2'].forEach((id, k) => { $(id).value = S.kf[k]; });
+    $('encTop').value = S.enc.top; $('encBottom').value = S.enc.bottom; $('encSides').value = S.enc.sides; $('encTitleY').value = S.enc.titleY;
   }
   function zoomText(i) {
     if (S.group === 'B' && i === 3) return 'Zoom: ' + S.kf.join(' → ') + ' % (3 fotogramas clave)';
@@ -286,11 +308,114 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       return c.toDataURL('image/jpeg', 0.75);
     } catch (e) { return ''; }
   }
+
+  // ---------- encuadre 9:16: encuentra el título y la figura, y los acomoda en la zona segura ----------
+  const ENC_W = 1080, ENC_H = 1920;
+  function findBands(rows, h) { // franjas de filas con dibujo; se separan por huecos de más de 2 % de la altura
+    const gap = Math.floor(0.02 * h), bands = []; let st = -1, pv = -1;
+    for (let y = 0; y < h; y++) {
+      if (rows[y] >= 2) { if (st < 0) st = y; else if (y - pv > gap) { bands.push([st, pv]); st = y; } pv = y; }
+    }
+    if (st >= 0) bands.push([st, pv]);
+    return bands;
+  }
+  async function analyzeImage(bmp) { // limpia el fondo y mide dónde están el título (franja de arriba) y la figura (lo demás)
+    const w = bmp.width, h = bmp.height;
+    if (w < 64 || h < 64) return {ok: false, why: 'la imagen es muy chica'};
+    await sleep(0);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const cx = cv.getContext('2d', {willReadFrequently: true}); cx.drawImage(bmp, 0, 0);
+    let id; try { id = cx.getImageData(0, 0, w, h); } catch (e) { return {ok: false, why: 'no pude leer los píxeles (' + errText(e) + ')'}; }
+    const d = id.data;
+    const pts = [[5, 5], [5, w - 6], [h - 6, 5], [h - 6, w - 6]];
+    const med = (ch) => { const v = pts.map(([py, px]) => d[(py * w + px) * 4 + ch]).sort((a, b) => a - b); return (v[1] + v[2]) / 2; };
+    const br = med(0), bgc = med(1), bb = med(2);
+    const mask = new Uint8Array(w * h), rows = new Uint32Array(h);
+    for (let y = 0, p = 0, k = 0; y < h; y++) {
+      let cnt = 0;
+      for (let x = 0; x < w; x++, p++, k += 4) {
+        let r = d[k], g = d[k + 1], b = d[k + 2];
+        const dd = Math.abs(r - br) + Math.abs(g - bgc) + Math.abs(b - bb);
+        const wt = clamp((45 - dd) / 27, 0, 1);
+        if (wt > 0) { r = wt * br + (1 - wt) * r; g = wt * bgc + (1 - wt) * g; b = wt * bb + (1 - wt) * b; d[k] = r; d[k + 1] = g; d[k + 2] = b; }
+        if (Math.abs(r - br) + Math.abs(g - bgc) + Math.abs(b - bb) > 60) { mask[p] = 1; cnt++; }
+      }
+      rows[y] = cnt;
+    }
+    const bands = findBands(rows, h);
+    if (bands.length < 2) return {ok: false, why: 'no encontré el título y la figura por separado'};
+    const ty0 = bands[0][0], ty1 = bands[0][1], fy0 = bands[1][0], fy1 = bands[bands.length - 1][1];
+    if (ty1 - ty0 + 1 > 0.10 * h) return {ok: false, why: 'el título parece muy alto (¿pegado a la figura?)'};
+    const cols = (y0, y1) => {
+      let mn = w, mx = -1;
+      for (let yy = y0; yy <= y1; yy++) {
+        const o = yy * w;
+        for (let xx = 0; xx < w; xx++) { if (mask[o + xx]) { if (xx < mn) mn = xx; break; } }
+        for (let x2 = w - 1; x2 >= 0; x2--) { if (mask[o + x2]) { if (x2 > mx) mx = x2; break; } }
+      }
+      return [mn, mx];
+    };
+    const [tx0, tx1] = cols(ty0, ty1), [fx0, fx1] = cols(fy0, fy1);
+    if (tx1 < tx0 || fx1 < fx0) return {ok: false, why: 'no encontré dibujo en alguna franja'};
+    const lw = Math.round(0.07 * w); let lmin = h, lmax = -1; // altura de la primera letra (ignora acentos y colas)
+    for (let y3 = ty0; y3 <= ty1; y3++) { for (let x3 = tx0; x3 < Math.min(tx1 + 1, tx0 + lw); x3++) { if (mask[y3 * w + x3]) { if (y3 < lmin) lmin = y3; if (y3 > lmax) lmax = y3; break; } } }
+    const lh = lmax >= lmin ? lmax - lmin + 1 : ty1 - ty0 + 1;
+    const warns = [];
+    if (bands.length >= 3 && (bands[1][1] - bands[1][0]) < 0.06 * h && (bands[1][0] - ty1) < 0.06 * h) warns.push('¿El título tiene dos renglones?');
+    cx.putImageData(id, 0, 0);
+    return {ok: true, cv, w, h, bg: 'rgb(' + Math.round(br) + ',' + Math.round(bgc) + ',' + Math.round(bb) + ')', tx0, tx1, ty0, ty1, fx0, fx1, fy0, fy1, lh, warns};
+  }
+  function encLayout(im) { // dónde va cada pedazo (título y figura) en el cuadro de 1080×1920
+    const a = im.an, e = S.enc;
+    if (!e.on || !a || !a.ok) return null;
+    const W = ENC_W, H = ENC_H, w = a.w, h = a.h;
+    const safeW = W * (1 - 2 * e.sides / 100), topPx = H * e.top / 100, botPx = H * (1 - e.bottom / 100);
+    const crop = (x0, y0, x1, y1) => { const sx = Math.max(0, x0 - 4), sy = Math.max(0, y0 - 4), ex = Math.min(w, x1 + 5), ey = Math.min(h, y1 + 5); return {sx, sy, sw: ex - sx, sh: ey - sy}; };
+    const tc = crop(a.tx0, a.ty0, a.tx1, a.ty1), fc = crop(a.fx0, a.fy0, a.fx1, a.fy1);
+    const tw = a.tx1 - a.tx0 + 1, fw = a.fx1 - a.fx0 + 1, fh = a.fy1 - a.fy0 + 1;
+    const st = Math.min(80 / a.lh, safeW / tw);                       // letra de ~80 px (o lo que quepa a lo ancho)
+    const tdw = tc.sw * st, tdh = tc.sh * st;
+    let tcy = e.same ? H * e.titleY / 100 : ((a.ty0 + a.ty1) / 2 / h) * H;
+    tcy = Math.max(tcy, topPx + tdh / 2);
+    const figTop = Math.max(topPx, tcy + tdh / 2 + 0.03 * H), availH = Math.max(150, botPx - figTop);
+    const sf = Math.min(W / w, safeW / fw, availH / fh);
+    const fdw = fc.sw * sf, fdh = fc.sh * sf, fcy = figTop + availH / 2;
+    const warns = a.warns.slice();
+    if (fw * sf < 0.4 * W && fh * sf < 0.25 * H) warns.push('La figura salió muy chica.');
+    return {
+      bg: a.bg, warns,
+      parts: [
+        {sx: tc.sx, sy: tc.sy, sw: tc.sw, sh: tc.sh, dx: W / 2 - tdw / 2, dy: tcy - tdh / 2, dw: tdw, dh: tdh},
+        {sx: fc.sx, sy: fc.sy, sw: fc.sw, sh: fc.sh, dx: W / 2 - fdw / 2, dy: fcy - fdh / 2, dw: fdw, dh: fdh}
+      ],
+      info: 'título a ' + Math.round(100 * tcy / H) + ' % · figura de ' + Math.round(100 * (fcy - fh * sf / 2) / H) + ' a ' + Math.round(100 * (fcy + fh * sf / 2) / H) + ' %'
+    };
+  }
+  function paintLayout(ctx, bmp, L, w, h, z) {
+    const kx = w / ENC_W, ky = h / ENC_H;
+    ctx.fillStyle = L.bg; ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.save(); ctx.translate(w / 2, h / 2); ctx.scale(z, z); ctx.translate(-w / 2, -h / 2);
+    for (const p of L.parts) ctx.drawImage(bmp, p.sx, p.sy, p.sw, p.sh, p.dx * kx, p.dy * ky, p.dw * kx, p.dh * ky);
+    ctx.restore();
+  }
+  function framedThumb(im, L) { // miniatura del resultado ya encuadrado (se guarda mientras no cambien los márgenes)
+    const key = [S.enc.top, S.enc.bottom, S.enc.sides, S.enc.titleY, S.enc.same].join('/');
+    if (im.fkey === key && im.fthumb) return im.fthumb;
+    try {
+      const c = document.createElement('canvas'); c.width = 136; c.height = 240; paintLayout(c.getContext('2d'), im.bmp, L, 136, 240, 1);
+      im.fthumb = c.toDataURL('image/jpeg', 0.8); im.fkey = key; return im.fthumb;
+    } catch (e) { return im.thumb; }
+  }
   function isOdd(w, h) { return Math.abs(w / h - 9 / 16) > 0.02; }
   async function makeImage(file) {
-    const {bmp, ow, oh} = await loadBitmap(file, 1080, 1920);
+    let {bmp, ow, oh} = await loadBitmap(file, 1080, 1920);
+    let an = null;
+    try { an = await analyzeImage(bmp); } catch (e) { an = {ok: false, why: errText(e)}; }
+    if (an.ok) { try { bmp.close(); } catch (e) { /* nada */ } bmp = an.cv; } // desde aquí la imagen es el lienzo con el fondo ya limpio
+    else log('Encuadre de «' + file.name + '»: ' + an.why);
     const bg = cornerColor(bmp);
-    return {id: ++uid, file, name: file.name, bmp, ow, oh, bg, thumb: makeThumb(bmp, bg), isNew: true};
+    return {id: ++uid, file, name: file.name, bmp, ow, oh, bg, an, thumb: makeThumb(bmp, bg), isNew: true};
   }
   function dropImage(im) { try { im.bmp.close(); } catch (e) { /* nada */ } }
   async function addImages(files) {
@@ -299,14 +424,14 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     let added = 0, skipped = 0, err = '';
     for (let k = 0; k < list.length; k++) {
       if (S.imgs.length >= COUNT) { skipped++; continue; }
-      setStatus('stImg', 'Cargando imagen ' + (k + 1) + ' de ' + list.length + '…');
+      setStatus('stImg', 'Cargando y encuadrando imagen ' + (k + 1) + ' de ' + list.length + '…');
       try { S.imgs.push(await makeImage(list[k])); added++; renderImages(true); }
       catch (e) { err += ' ⚠ ' + errText(e); log('Imagen «' + list[k].name + '»: ' + errText(e)); }
     }
     afterChange({where: 'stImg', msg: (added ? '✔ Agregué ' + added + ' ' + plural(added, 'imagen', 'imágenes') + '. Ya tienes ' + S.imgs.length + '.' : 'No agregué ninguna imagen.') + (skipped ? ' No cupieron ' + skipped + ': son 7 imágenes.' : ''), err});
   }
   async function replaceImage(i, file) {
-    setStatus('stImg', 'Cargando imagen…');
+    setStatus('stImg', 'Cargando y encuadrando la imagen…');
     try {
       const n = await makeImage(file); const old = S.imgs[i];
       S.imgs[i] = n; dropImage(old);
@@ -462,7 +587,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     const items = []; let t = 0;
     for (let i = 0; i < COUNT; i++) {
       const dur = S.auds[i].buf.duration + (i < COUNT - 1 ? S.gap : S.tail);
-      items.push({img: S.imgs[i], aud: S.auds[i], start: t, end: t + dur}); t += dur;
+      items.push({img: S.imgs[i], aud: S.auds[i], start: t, end: t + dur, lay: encLayout(S.imgs[i])}); t += dur;
     }
     S.tl = {items, events: items.map((it) => ({buf: it.aud.buf, start: it.start})), total: t, frames: Math.max(1, Math.ceil(t * FPS - 1e-6))};
   }
@@ -481,9 +606,10 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   function drawFrame(ctx, w, h, t) {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
     if (!S.tl) return;
-    const i = imageAt(t), im = S.tl.items[i].img, bmp = im.bmp;
+    const i = imageAt(t), it = S.tl.items[i], im = it.img, bmp = im.bmp;
     if (!bmp) return;
     const z = zoomAt(i, t);
+    if (it.lay) { paintLayout(ctx, bmp, it.lay, w, h, z); return; } // encuadre 9:16: título y figura dentro de la zona segura
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     if (S.fit === 'contain' && isOdd(bmp.width, bmp.height)) { // imagen completa, centrada, con fondo del color de sus esquinas
       ctx.fillStyle = im.bg || '#211912'; ctx.fillRect(0, 0, w, h);
@@ -505,10 +631,18 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     S.imgs.forEach((im, i) => {
       const card = el('div', 'slot' + (im.isNew ? ' new' : '') + (moves(i) ? ' anim' : '')); if (!keep) im.isNew = false;
       const th = el('div', 'thumb');
-      if (im.thumb) { const g = el('img'); g.src = im.thumb; g.alt = 'Imagen ' + (i + 1); th.appendChild(g); } else th.textContent = 'Sin vista';
+      const lay = encLayout(im), tsrc = lay ? framedThumb(im, lay) : im.thumb;
+      if (tsrc) { const g = el('img'); g.src = tsrc; g.alt = 'Imagen ' + (i + 1); th.appendChild(g); } else th.textContent = 'Sin vista';
       const info = el('div', 'slotinfo');
       info.appendChild(el('strong', '', 'Imagen ' + (i + 1) + ' · ' + NAMES[i]));
-      info.appendChild(el('div', 'meta ok', im.name + ' · ' + im.ow + '×' + im.oh + (isOdd(im.ow, im.oh) ? ' · no es 9:16 → ' + (S.fit === 'contain' ? 'se ajusta completa' : 'se recorta') : '')));
+      if (S.enc.on && lay) {
+        info.appendChild(el('div', 'meta ok', im.name + ' · ' + im.ow + '×' + im.oh));
+        info.appendChild(el('div', 'meta ok', '✔ Encuadrada: ' + lay.info));
+        lay.warns.forEach((wn) => info.appendChild(el('div', 'meta miss', '⚠ ' + wn)));
+      } else if (S.enc.on) {
+        info.appendChild(el('div', 'meta ok', im.name + ' · ' + im.ow + '×' + im.oh));
+        info.appendChild(el('div', 'meta miss', '⚠ No pude encuadrarla (' + ((im.an && im.an.why) || 'sin detalle') + '): ' + (S.fit === 'contain' ? 'se ajusta completa.' : 'se recorta.')));
+      } else info.appendChild(el('div', 'meta ok', im.name + ' · ' + im.ow + '×' + im.oh + (isOdd(im.ow, im.oh) ? ' · no es 9:16 → ' + (S.fit === 'contain' ? 'se ajusta completa' : 'se recorta') : '')));
       info.appendChild(el('div', 'meta ' + (S.auds[i] ? 'ok' : 'miss'), S.auds[i] ? 'Audio ' + (i + 1) + ': ' + S.auds[i].buf.duration.toFixed(1) + ' s' : '⚠ Falta el audio ' + (i + 1)));
       info.appendChild(el('div', 'meta' + (moves(i) ? ' ok' : ''), (moves(i) ? '⟳ ' : '') + zoomText(i)));
       const bt = el('div', 'slotbtns');
@@ -587,7 +721,8 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
 
   // ---------- vista previa ----------
   const pv = {ctx: null, playing: false, t0: 0, pos: 0, raf: 0, nodes: []};
-  function pvDraw(t) { drawFrame($('pvCanvas').getContext('2d'), 270, 480, t); $('pvSlider').value = S.tl ? Math.round(1000 * t / S.tl.total) : 0; $('pvTime').textContent = fmt(t) + ' / ' + fmt(S.tl ? S.tl.total : 0); }
+  function drawRef(x, w, h) { x.save(); x.strokeStyle = '#ffd400'; x.lineWidth = 1.5; x.setLineDash([5, 4]); const l = 0.111 * w, tp = 0.125 * h, bt = h * (1 - 0.344); x.strokeRect(l, tp, w - 2 * l, bt - tp); x.restore(); }
+  function pvDraw(t) { const px = $('pvCanvas').getContext('2d'); drawFrame(px, 270, 480, t); if (S.enc.ref) drawRef(px, 270, 480); $('pvSlider').value = S.tl ? Math.round(1000 * t / S.tl.total) : 0; $('pvTime').textContent = fmt(t) + ' / ' + fmt(S.tl ? S.tl.total : 0); }
   function updatePreviewUi() {
     const ok = !!S.tl;
     $('pvPlay').disabled = !ok || S.busy; $('pvSlider').disabled = !ok || S.busy;
@@ -977,7 +1112,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   let wakeLock = null;
   function setBusy(b) {
     S.busy = b;
-    ['pickImgs', 'pickVoice', 'pickAud', 'checkDev', 'fit', 'method', 'res', 'bitrate', 'gap', 'tail', 'curve', 'z0', 'z1', 'z2'].concat(ZE_IDS).forEach((id) => { $(id).disabled = b; });
+    ['pickImgs', 'pickVoice', 'pickAud', 'checkDev', 'fit', 'encOn', 'encTop', 'encBottom', 'encSides', 'encTitleY', 'encSame', 'method', 'res', 'bitrate', 'gap', 'tail', 'curve', 'z0', 'z1', 'z2'].concat(ZE_IDS).forEach((id) => { $(id).disabled = b; });
     document.querySelectorAll('input[name=group]').forEach((r) => { r.disabled = b; });
     readSettings();
     $('create').disabled = b || problems().block.length > 0; $('cancel').disabled = !b;
@@ -1057,9 +1192,10 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     showDiag();
   }
   function diagText() {
-    const L = ['App: Video v6', 'UA: ' + navigator.userAgent, 'Contexto seguro: ' + window.isSecureContext, 'Protocolo: ' + location.protocol,
+    const L = ['App: Video v7', 'UA: ' + navigator.userAgent, 'Contexto seguro: ' + window.isSecureContext, 'Protocolo: ' + location.protocol,
       'VideoEncoder: ' + (typeof VideoEncoder), 'AudioEncoder: ' + (typeof AudioEncoder), 'MediaRecorder: ' + (typeof MediaRecorder),
       'Ajustes: grupo ' + S.group + ', ' + S.imgs.length + ' imágenes, ' + S.auds.length + ' audios, zoom final ' + S.zend.join('/') + ', fotogramas clave imagen 4 ' + S.kf.join('/') + ', curva ' + S.curve + ', pausas ' + S.gap + '/' + S.tail,
+      'Encuadre: ' + (S.enc.on ? 'sí' : 'no') + ' (arriba ' + S.enc.top + ' %, abajo ' + S.enc.bottom + ' %, lados ' + S.enc.sides + ' %, título ' + S.enc.titleY + ' %, misma altura ' + (S.enc.same ? 'sí' : 'no') + ') · imágenes encuadradas: ' + S.imgs.filter((im) => im.an && im.an.ok).length + ' de ' + S.imgs.length,
       'Duración total: ' + (S.tl ? S.tl.total.toFixed(2) + ' s, ' + S.tl.frames + ' fotogramas' : '—'), '--- registro ---'];
     return L.concat(S.diag).join('\n');
   }
@@ -1089,7 +1225,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     stopOne(); S.auds = [];
     afterChange({where: 'stAud', msg: 'Lista de audios vacía.'});
   };
-  ['curve', 'z0', 'z1', 'z2', 'gap', 'tail', 'method', 'res', 'bitrate', 'fit'].concat(ZE_IDS).forEach((id) => $(id).addEventListener('change', () => { readSettings(); syncZoomInputs(); saveSettings(); afterChange(); }));
+  ['curve', 'z0', 'z1', 'z2', 'gap', 'tail', 'method', 'res', 'bitrate', 'fit', 'encOn', 'encTop', 'encBottom', 'encSides', 'encTitleY', 'encSame', 'encRef'].concat(ZE_IDS).forEach((id) => $(id).addEventListener('change', () => { readSettings(); syncZoomInputs(); saveSettings(); afterChange(); }));
   document.querySelectorAll('input[name=group]').forEach((r) => r.addEventListener('change', () => { readSettings(); afterChange(); }));
   $('checkDev').onclick = async () => { if (S.busy) return; setStatus('status2', 'Revisando tu cel…'); try { await checkDevice(); } catch (e) { setStatus('status2', 'No pude revisar: ' + errText(e), 'error'); } };
   $('pvPlay').onclick = () => { if (pv.playing) { stopPreview(); } else startPreview(); };
@@ -1109,7 +1245,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     try { emb = ['about:', 'content:', 'file:'].includes(location.protocol) || window.self !== window.top; } catch (e) { emb = true; }
     if (emb) { setStatus('status1', 'Ojo: esta página está abierta dentro de otra app o desde un archivo. Ábrela desde su dirección de GitHub Pages en Chrome para que funcione completa.', 'warn'); log('Página incrustada o file:'); }
   })();
-  if (TEST) window.__VIDEO_TEST__ = {S, computeTimeline, zoomAt, imageAt, buildMp4, drawFrame, readSettings, readZip, problems};
+  if (TEST) window.__VIDEO_TEST__ = {S, encLayout, analyzeImage, computeTimeline, zoomAt, imageAt, buildMp4, drawFrame, readSettings, readZip, problems};
 })();
 </script>
 </body>
