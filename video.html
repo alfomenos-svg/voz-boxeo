@@ -16,7 +16,7 @@ h3{font-size:.95rem;margin:14px 0 8px;color:var(--muted)}
 .status{min-height:1.5em;color:var(--muted);margin:8px 0;overflow-wrap:anywhere}.status.error{color:var(--bad)}.status.good{color:var(--ok)}.status.warn{color:var(--warn)}
 label{display:block;font-weight:650;margin:0 0 6px}
 button{border:0;border-radius:9px;padding:12px 15px;font:inherit;font-weight:700;cursor:pointer;background:var(--accent);color:#1a1b1b;min-height:44px}
-button.secondary{background:#354858;color:var(--text);border:1px solid #5a7080}button.danger{background:#692f36;color:#fff}button.small{padding:8px 11px;min-height:40px;min-width:44px;font-size:.88rem}button:disabled{opacity:.45;cursor:not-allowed}
+button.secondary{background:#354858;color:var(--text);border:1px solid #5a7080}button.danger{background:#692f36;color:#fff}button.small{padding:8px 11px;min-height:44px;min-width:44px;font-size:.88rem}button:disabled{opacity:.45;cursor:not-allowed}
 button:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-offset:2px}
 .actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:10px}
 select,input[type=number]{width:100%;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:inherit;min-height:44px}
@@ -30,6 +30,13 @@ select,input[type=number]{width:100%;background:#111b24;color:var(--text);border
 @media(prefers-reduced-motion:reduce){.slot.new{animation:none;border-color:var(--accent)}}
 .thumb{flex:none;width:68px;height:120px;border-radius:7px;background:#0c1319;border:1px dashed #50616f;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.72rem;text-align:center}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ordbox{border:2px solid #e0b040;border-radius:12px;padding:12px;margin:12px 0;background:#1b2630}.ordbox h3{margin:0 0 6px}
+.ordgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:9px;margin:10px 0}
+button.ordcell{position:relative;padding:0;min-height:0;border:2px solid #5a7080;border-radius:9px;background:#0c1319;overflow:hidden;aspect-ratio:9/16;width:100%}
+button.ordcell img{width:100%;height:100%;object-fit:cover;display:block}
+button.ordcell.done{border-color:#4cc38a;opacity:.55}
+.ordnum{position:absolute;left:4px;top:4px;min-width:30px;height:30px;border-radius:15px;background:#4cc38a;color:#06210f;font-weight:800;font-size:1.05rem;display:flex;align-items:center;justify-content:center;padding:0 7px}
+.ordname{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);color:#fff;font-size:.62rem;font-weight:600;padding:2px 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .badge{flex:none;width:40px;height:40px;border-radius:50%;background:#0c1319;border:1px solid #50616f;display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--accent)}
 .slotinfo{min-width:0;flex:1}.slotinfo strong{display:block}.meta{color:var(--muted);font-size:.84rem;overflow-wrap:anywhere}.meta.ok{color:var(--ok)}.meta.miss{color:var(--warn)}
 .slotinfo label.mini{font-size:.82rem;font-weight:600;color:var(--muted);margin:8px 0 3px}
@@ -43,7 +50,7 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--accent);font-weight:6
 #diagBox{width:100%;min-height:150px;margin-top:8px;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace}
 footer{margin-top:18px;color:var(--muted);font-size:.82rem}
 @media(min-width:700px){.slots{grid-template-columns:1fr 1fr}}
-select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
+select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
 .mkc{margin:10px 0}.mkc label{margin:0 0 4px;font-size:.92rem}
 .mkc textarea{width:100%;min-height:78px;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:inherit;resize:vertical}
 .mkc textarea:read-only{opacity:.6}
@@ -72,10 +79,20 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
     <div class="actions">
       <button id="pickImgs">Agregar imágenes</button>
       <button id="clearImgs" class="secondary">Vaciar</button>
+      <button id="ordImgs" class="secondary">Ordenar tocando</button>
       <button id="revImgs" class="secondary">Invertir orden</button>
     </div>
     <input id="fImgs" type="file" accept="image/*" multiple hidden>
-    <p class="note">Son 7, una por audio y en este orden: 1 gancho, 2 qué es, 3 paso 1, 4 paso 2, 5 paso 3, 6 error, 7 cierre. Puedes elegir varias a la vez; se agregan al final de la lista (no reemplazan las que ya tienes) y se quedan en el orden en que Chrome las entrega, sin reacomodarlas por nombre. Revisa que el número de cada tarjeta sea el lugar que quieres. Si no, cámbiala con «Lugar», con ↑ ↓ o con «Invertir orden». Agregar una por una también te deja el control total.</p>
+    <p class="note">Son 7, una por audio y en este orden: 1 gancho, 2 qué es, 3 paso 1, 4 paso 2, 5 paso 3, 6 error, 7 cierre. Puedes elegir varias a la vez; se agregan al final de la lista (no reemplazan las que ya tienes) y se quedan en el orden en que Chrome las entrega, que puede no ser el que tocaste en el selector. Por eso, al elegir varias a la vez te pido tocarlas en el orden correcto (también puedes usar «Ordenar tocando»). Revisa que el número de cada tarjeta sea el lugar que quieres. Si no, cámbiala con «Lugar», con ↑ ↓ o con «Invertir orden». Agregar una por una también te deja el control total.</p>
+    <div id="ordBox" class="ordbox" hidden>
+      <h3>¿En qué orden van?</h3>
+      <p class="note" id="ordMsg"></p>
+      <div id="ordGrid" class="ordgrid"></div>
+      <div class="actions">
+        <button id="ordUndo" class="secondary">Deshacer</button>
+        <button id="ordClose" class="secondary">Así están bien</button>
+      </div>
+    </div>
     <div id="stImg" class="status" role="status" aria-live="polite"></div>
     <div id="imgList" class="slots"></div>
     <h3>Encuadre 9:16 (zona segura)</h3>
@@ -199,7 +216,7 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
       <textarea id="diagBox" readonly aria-label="Diagnóstico"></textarea>
     </details>
   </section>
-  <footer>Video v13. Todo se procesa en este navegador. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. La voz para crear audios se descarga de internet la primera vez (Hugging Face y un CDN) y se genera en tu cel. Tus imágenes y audios cargados se guardan en este Chrome por si la página se recarga (se borran con «Vaciar», «Descartar» o al cargar otros); los textos y los audios creados también quedan guardados.</footer>
+  <footer>Video v18. Todo se procesa en este navegador. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. La voz para crear audios se descarga de internet la primera vez (Hugging Face y un CDN) y se genera en tu cel. Tus imágenes y audios cargados se guardan en este Chrome por si la página se recarga (se borran con «Vaciar», «Descartar» o al cargar otros); los textos y los audios creados también quedan guardados.</footer>
 </main>
 
 <script>
@@ -238,10 +255,17 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
   function num(id, def, a, b) { const v = parseFloat(String($(id).value).replace(',', '.')); return Number.isFinite(v) ? clamp(v, a, b) : def; }
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 
+  const ord = {open: false, ids: [], picks: []}; // panel «Ordenar tocando» (se define aquí para que los candados puedan cerrarlo)
+  function ordShut() { if (ord.open) { ord.open = false; ord.picks = []; try { $('ordBox').hidden = true; } catch (e) { /* nada */ } } } // cierra el panel sin pintar nada más
   // ---------- candado de carga: una sola carga a la vez (si no, dos cargas seguidas se mezclan y pasan de 7) ----------
   function refreshCreate() { $('create').disabled = !!(S.busy || mk.busy || S.loading || S.checking || problems().block.length > 0); }
+  function lockSettings(b) { // mientras carga algo, los ajustes no se pueden tocar (un cambio dispara afterChange y podía borrar el respaldo a medio recuperar)
+    ['curve', 'z0', 'z1', 'z2', 'gap', 'tail', 'method', 'res', 'bitrate', 'fit', 'encOn', 'encTop', 'encBottom', 'encSides', 'encTitleY', 'encSame', 'encRef'].concat(ZE_IDS).forEach((id) => { $(id).disabled = b || S.busy; });
+    document.querySelectorAll('input[name=group]').forEach((r) => { r.disabled = b || S.busy; });
+    if (!b) readSettings(); // devuelve a su estado la casilla del zoom 4 según el grupo
+  }
   function lockUi(b) {
-    S.loading = b;
+    S.loading = b; if (b) ordShut(); lockSettings(b);
     ['pickImgs', 'pickAud', 'pickVoice', 'mkGo', 'sessYes', 'sessNo'].forEach((id) => { $(id).disabled = b || S.busy || mk.busy; });
     renderImages(true); renderAudios(true);
     refreshCreate();
@@ -254,7 +278,7 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
     lockUi(true);
     try { await fn(); } finally { lockUi(false); }
   }
-  function btn(label, cls, onclick, aria, disabled) { const b = el('button', cls, label); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.disabled = S.busy || mk.busy || S.loading || !!disabled; b.onclick = onclick; return b; }
+  function btn(label, cls, onclick, aria, disabled) { const b = el('button', cls, label); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.disabled = S.busy || mk.busy || S.loading || S.checking || !!disabled; b.onclick = onclick; return b; }
   function plural(n, one, many) { return n === 1 ? one : many; }
 
   const ZE_IDS = [0, 1, 2, 3, 4, 5, 6].map((k) => 'ze' + k);
@@ -297,7 +321,7 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
     S.gap = num('gap', 0.2, 0, 2);
     S.tail = num('tail', 0.5, 0, 3);
     $('bopts').hidden = S.group !== 'B';
-    $('ze3').disabled = S.busy || S.group === 'B';
+    $('ze3').disabled = S.busy || S.loading || S.group === 'B';
     const l3 = document.querySelector('label[for=ze3]'); if (l3) l3.textContent = '4 · Paso 2' + (S.group === 'B' ? ' (usa los 3 de abajo)' : '');
   }
   function syncZoomInputs() { // muestra en las casillas el valor realmente usado (máximo 115 %)
@@ -481,20 +505,24 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
   async function addImagesRun(files) {
     const list = Array.from(files); // se respeta el orden en que Chrome las entrega: no se reacomodan por nombre
     if (!list.length) return;
+    log('Chrome entregó ' + list.length + ' imagen(es) en este orden: ' + list.map((f, k) => (k + 1) + '. ' + f.name + ' (' + Math.round(f.size / 1024) + ' KB)').join(' | '));
     let added = 0, skipped = 0, err = '';
     for (let k = 0; k < list.length; k++) {
       if (S.imgs.length >= COUNT) { skipped++; continue; }
       setStatus('stImg', 'Cargando y encuadrando imagen ' + (k + 1) + ' de ' + list.length + '…');
       try { S.imgs.push(await makeImage(list[k])); added++; renderImages(true); }
-      catch (e) { err += ' ⚠ ' + errText(e); log('Imagen «' + list[k].name + '»: ' + errText(e)); }
+      catch (e) { err += ' ⚠ No pude cargar «' + list[k].name + '» (la ' + (k + 1) + ' de las ' + list.length + ' que elegiste): ' + errText(e) + (k < list.length - 1 ? ' Las que iban después subieron un lugar.' : '') + ' Vuelve a agregarla y acomódala con «Ordenar tocando» o «Lugar».'; log('Imagen «' + list[k].name + '»: ' + errText(e)); }
     }
     afterChange({where: 'stImg', msg: (added ? '✔ Agregué ' + added + ' ' + plural(added, 'imagen', 'imágenes') + '. Ya tienes ' + S.imgs.length + '.' : 'No agregué ninguna imagen.') + (skipped ? ' No cupieron ' + skipped + ': son 7 imágenes.' : '') + (added > 1 ? ' Quedaron en el orden en que Chrome las dio: revisa el número de cada tarjeta y usa «Lugar» o ↑ ↓ si hace falta.' : ''), err});
   }
-  function replaceImage(i, file) { return withLoading('stImg', () => replaceImageRun(i, file)); }
-  async function replaceImageRun(i, file) {
+  function replaceImage(id, file) { return withLoading('stImg', () => replaceImageRun(id, file)); }
+  async function replaceImageRun(id, file) {
     setStatus('stImg', 'Cargando y encuadrando la imagen…');
     try {
-      const n = await makeImage(file); const old = S.imgs[i];
+      const n = await makeImage(file);
+      const i = S.imgs.findIndex((x) => x.id === id); // se busca por identidad: si la lista cambió, no se reemplaza otra imagen
+      if (i < 0) { dropImage(n); setStatus('stImg', 'La imagen que querías cambiar ya no está en la lista, así que no cambié nada. Toca «Cambiar» en la tarjeta que quieras.', 'warn'); return; }
+      const old = S.imgs[i];
       S.imgs[i] = n; dropImage(old);
       afterChange({where: 'stImg', msg: '✔ Cambié la imagen ' + (i + 1) + '.'});
     } catch (e) { afterChange({where: 'stImg', msg: '', err: '⚠ ' + errText(e)}); }
@@ -569,7 +597,7 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
       if (S.auds.length >= COUNT) { skipped++; continue; }
       setStatus('stAud', 'Leyendo audio ' + (k + 1) + ' de ' + items.length + '…');
       try { S.auds.push(await makeAudio(items[k].blob, items[k].name + (items[k].from ? ' (del ZIP)' : ''))); added++; renderAudios(true); }
-      catch (e) { err += ' ⚠ No pude leer el audio «' + items[k].name + '»: ' + errText(e); log('Audio «' + items[k].name + '»: ' + errText(e)); }
+      catch (e) { err += ' ⚠ No pude leer el audio «' + items[k].name + '» (el ' + (k + 1) + ' de ' + items.length + '): ' + errText(e) + (k < items.length - 1 ? ' Los que iban después subieron un lugar: revisa el número de cada tarjeta.' : '') + ' Vuelve a agregarlo y acomódalo con «Lugar».'; log('Audio «' + items[k].name + '»: ' + errText(e)); }
     }
     afterChange({where: 'stAud', msg: (added ? '✔ Agregué ' + added + ' ' + plural(added, 'audio', 'audios') + '. Ya tienes ' + S.auds.length + '.' : 'No agregué ningún audio.') + (skipped ? ' No cupieron ' + skipped + ': son 7 audios.' : ''), err});
   }
@@ -858,8 +886,8 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
     finally { db.close(); }
   }
   function mkSetBusy(b) {
-    mk.busy = b;
-    ['mkGo', 'mkVoice', 'mkSpeed', 'mkClear', 'pickVoice', 'pickAud'].forEach((id) => { $(id).disabled = b || S.busy; });
+    mk.busy = b; if (b) ordShut();
+    ['mkGo', 'mkVoice', 'mkSpeed', 'mkClear', 'pickVoice', 'pickAud', 'pickImgs'].forEach((id) => { $(id).disabled = b || S.busy; });
     for (let i = 0; i < COUNT; i++) $('mkText' + i).readOnly = b;
     $('mkCancel').disabled = !b;
     $('clearAuds').disabled = b || S.busy || !S.auds.length;
@@ -955,7 +983,7 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
   function renderImages(keep) {
     const box = $('imgList'); box.textContent = '';
     $('imgCount').textContent = S.imgs.length ? '(' + S.imgs.length + ' de ' + COUNT + ')' : '';
-    $('clearImgs').disabled = S.busy || mk.busy || S.loading || !S.imgs.length; $('revImgs').disabled = S.busy || mk.busy || S.loading || S.imgs.length < 2;
+    $('clearImgs').disabled = S.busy || mk.busy || S.loading || S.checking || !S.imgs.length; $('revImgs').disabled = S.busy || mk.busy || S.loading || S.checking || S.imgs.length < 2; $('ordImgs').disabled = S.busy || mk.busy || S.loading || S.checking || S.imgs.length < 2;
     if (!S.imgs.length) { box.appendChild(el('p', 'note', 'Todavía no hay imágenes. Toca «Agregar imágenes».')); return; }
     S.imgs.forEach((im, i) => {
       const card = el('div', 'slot' + (im.isNew ? ' new' : '') + (moves(i) ? ' anim' : '')); if (!keep) im.isNew = false;
@@ -979,7 +1007,7 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
         placeSel(S.imgs.length, i, 'Poner la imagen ' + (i + 1) + ' en otro lugar', (j) => { if (moveTo(S.imgs, i, j)) afterChange({where: 'stImg', msg: '✔ Puse la imagen en el lugar ' + (j + 1) + '.'}); }),
         btn('↑', 'secondary small', () => { if (moveItem(S.imgs, i, -1)) afterChange(); }, 'Subir la imagen ' + (i + 1), i === 0),
         btn('↓', 'secondary small', () => { if (moveItem(S.imgs, i, 1)) afterChange(); }, 'Bajar la imagen ' + (i + 1), i === S.imgs.length - 1),
-        btn('Cambiar', 'secondary small', () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => { if (inp.files[0]) replaceImage(i, inp.files[0]); }; inp.click(); }, 'Cambiar la imagen ' + (i + 1)),
+        btn('Cambiar', 'secondary small', () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => { if (inp.files[0]) replaceImage(im.id, inp.files[0]); }; inp.click(); }, 'Cambiar la imagen ' + (i + 1)),
         btn('Quitar', 'danger small', () => { dropImage(im); S.imgs.splice(i, 1); afterChange({where: 'stImg', msg: 'Quité la imagen ' + (i + 1) + '. Ahora hay ' + S.imgs.length + '.'}); }, 'Quitar la imagen ' + (i + 1))
       );
       card.append(th, info, bt); box.appendChild(card);
@@ -988,7 +1016,7 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
   function renderAudios(keep) {
     const box = $('audList'); box.textContent = '';
     $('audCount').textContent = S.auds.length ? '(' + S.auds.length + ' de ' + COUNT + ')' : '';
-    $('clearAuds').disabled = S.busy || mk.busy || S.loading || !S.auds.length;
+    $('clearAuds').disabled = S.busy || mk.busy || S.loading || S.checking || !S.auds.length;
     if (!S.auds.length) { box.appendChild(el('p', 'note', 'Todavía no hay audios.')); return; }
     S.auds.forEach((a, i) => {
       const card = el('div', 'slot' + (a.isNew ? ' new' : '')); if (!keep) a.isNew = false;
@@ -1010,7 +1038,7 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
     });
   }
   function moveTo(arr, i, j) { if (j < 0 || j >= arr.length || j === i) return false; const x = arr.splice(i, 1)[0]; arr.splice(j, 0, x); return true; }
-  function placeSel(n, i, label, onPick) { const sel = document.createElement('select'); sel.className = 'small lugar'; sel.setAttribute('aria-label', label); sel.disabled = S.busy || mk.busy || S.loading; for (let k = 1; k <= n; k++) { const o = document.createElement('option'); o.value = String(k); o.textContent = 'Lugar ' + k; sel.appendChild(o); } sel.value = String(i + 1); sel.onchange = () => onPick(parseInt(sel.value, 10) - 1); return sel; }
+  function placeSel(n, i, label, onPick) { const sel = document.createElement('select'); sel.className = 'small lugar'; sel.setAttribute('aria-label', label); sel.disabled = S.busy || mk.busy || S.loading || S.checking; for (let k = 1; k <= n; k++) { const o = document.createElement('option'); o.value = String(k); o.textContent = 'Lugar ' + k; sel.appendChild(o); } sel.value = String(i + 1); sel.onchange = () => onPick(parseInt(sel.value, 10) - 1); return sel; }
   function moveItem(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return false; const t = arr[i]; arr[i] = arr[j]; arr[j] = t; return true; }
   function tableText() {
     if (!S.tl) return '';
@@ -1038,8 +1066,8 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
     const block = [], ni = S.imgs.length, na = S.auds.length;
     if (!ni && !na) block.push('Todavía no hay imágenes ni audios.');
     else {
-      if (ni < COUNT) block.push('Faltan imágenes: tienes ' + ni + ' de ' + COUNT + '.');
-      if (na < COUNT) block.push('Faltan audios: tienes ' + na + ' de ' + COUNT + '.');
+      if (ni !== COUNT) block.push(ni < COUNT ? 'Faltan imágenes: tienes ' + ni + ' de ' + COUNT + '.' : 'Sobran imágenes: tienes ' + ni + '; deja solo ' + COUNT + '.');
+      if (na !== COUNT) block.push(na < COUNT ? 'Faltan audios: tienes ' + na + ' de ' + COUNT + '.' : 'Sobran audios: tienes ' + na + '; deja solo ' + COUNT + '.');
     }
     return {block, warn: []};
   }
@@ -1050,6 +1078,7 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
     if (P.block.length) { setStatus('status1', P.block.join(' '), 'warn'); setStatus('status2', 'Falta cargar imágenes y audios.'); }
     else { setStatus('status1', 'Listo: 7 imágenes y 7 audios. Duración total ' + fmt(S.tl.total) + '.', 'good'); setStatus('status2', 'Todo listo. Toca «Crear video».'); }
     refreshCreate();
+    if (ord.open && ord.ids.join() !== S.imgs.map((im) => im.id).join()) { ord.open = false; ord.picks = []; ordRender(); }
     if (sess.pending && (S.imgs.length || S.auds.length)) sessDiscardPending(); // ya entró algo nuevo: el respaldo viejo ya no aplica
     else sessQueue();
   }
@@ -1446,8 +1475,8 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
   // ---------- crear ----------
   let wakeLock = null;
   function setBusy(b) {
-    S.busy = b;
-    ['pickImgs', 'revImgs', 'pickVoice', 'pickAud', 'checkDev', 'mkGo', 'mkVoice', 'mkSpeed', 'mkClear', 'fit', 'encOn', 'encTop', 'encBottom', 'encSides', 'encTitleY', 'encSame', 'method', 'res', 'bitrate', 'gap', 'tail', 'curve', 'z0', 'z1', 'z2'].concat(ZE_IDS).forEach((id) => { $(id).disabled = b; });
+    S.busy = b; if (b) ordShut();
+    ['pickImgs', 'revImgs', 'pickVoice', 'pickAud', 'checkDev', 'mkGo', 'mkVoice', 'mkSpeed', 'mkClear', 'fit', 'encOn', 'encTop', 'encBottom', 'encSides', 'encTitleY', 'encSame', 'encRef', 'method', 'res', 'bitrate', 'gap', 'tail', 'curve', 'z0', 'z1', 'z2'].concat(ZE_IDS).forEach((id) => { $(id).disabled = b; });
     document.querySelectorAll('input[name=group]').forEach((r) => { r.disabled = b; });
     readSettings();
     refreshCreate(); $('cancel').disabled = !b;
@@ -1528,9 +1557,11 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
     showDiag();
   }
   function diagText() {
-    const L = ['App: Video v13', 'UA: ' + navigator.userAgent, 'Contexto seguro: ' + window.isSecureContext, 'Protocolo: ' + location.protocol,
+    const L = ['App: Video v18', 'UA: ' + navigator.userAgent, 'Contexto seguro: ' + window.isSecureContext, 'Protocolo: ' + location.protocol,
       'VideoEncoder: ' + (typeof VideoEncoder), 'AudioEncoder: ' + (typeof AudioEncoder), 'MediaRecorder: ' + (typeof MediaRecorder),
       'Ajustes: grupo ' + S.group + ', ' + S.imgs.length + ' imágenes, ' + S.auds.length + ' audios, zoom final ' + S.zend.join('/') + ', fotogramas clave imagen 4 ' + S.kf.join('/') + ', curva ' + S.curve + ', pausas ' + S.gap + '/' + S.tail,
+      'Imágenes en este orden: ' + (S.imgs.map((im, i) => (i + 1) + '. ' + im.name).join(' | ') || '—'),
+      'Audios en este orden: ' + (S.auds.map((a, i) => (i + 1) + '. ' + a.name + ' (' + a.buf.duration.toFixed(1) + ' s)').join(' | ') || '—'),
       'Encuadre: ' + (S.enc.on ? 'sí' : 'no') + ' (arriba ' + S.enc.top + ' %, abajo ' + S.enc.bottom + ' %, lados ' + S.enc.sides + ' %, título ' + S.enc.titleY + ' %, misma altura ' + (S.enc.same ? 'sí' : 'no') + ') · imágenes encuadradas: ' + S.imgs.filter((im) => im.an && im.an.ok).length + ' de ' + S.imgs.length,
       'Trabajo guardado: ' + (sess.pending ? 'pendiente de recuperar' : sess.err ? 'error (' + sess.err + ')' : sess.enabled ? (sess.saved ? 'sí' : 'activo') : 'no activo'),
       'Voz: motor ' + (mk.good || '—') + ', voz ' + mk.voice + ', velocidad ' + mk.speed,
@@ -1549,7 +1580,47 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
   $('pickImgs').onclick = () => { if (sessAsk()) $('fImgs').click(); };
   $('pickAud').onclick = () => { if (sessAsk()) $('fAud').click(); };
   $('pickVoice').onclick = () => { if (sessAsk()) pickVoice(); };
-  $('revImgs').onclick = () => { if (S.busy || mk.busy || S.loading || S.imgs.length < 2) return; S.imgs.reverse(); afterChange({where: 'stImg', msg: '✔ Invertí el orden de las imágenes: la 1 pasó a ser la ' + S.imgs.length + ' y así.'}); };
+  // ---------- ordenar tocando: el orden lo decides tú, no el selector de archivos ----------
+  function ordSrc(im) { try { const lay = encLayout(im); return lay ? framedThumb(im, lay) : im.thumb; } catch (e) { return im.thumb; } }
+  function ordRender() {
+    $('ordBox').hidden = !ord.open; if (!ord.open) return;
+    const grid = $('ordGrid'); grid.textContent = '';
+    S.imgs.forEach((im, i) => {
+      const pos = ord.picks.indexOf(i);
+      const b = el('button', 'ordcell secondary' + (pos >= 0 ? ' done' : '')); b.type = 'button';
+      b.setAttribute('aria-label', 'Imagen ' + im.name + (pos >= 0 ? ', ya es la número ' + (pos + 1) : ', tócala si va en el lugar ' + (ord.picks.length + 1)));
+      const src = ordSrc(im); if (src) { const g = el('img'); g.src = src; g.alt = ''; b.appendChild(g); }
+      if (pos >= 0) b.appendChild(el('span', 'ordnum', String(pos + 1)));
+      b.appendChild(el('span', 'ordname', im.name));
+      b.disabled = pos >= 0; b.onclick = () => ordPick(i);
+      grid.appendChild(b);
+    });
+    const next = ord.picks.length;
+    $('ordMsg').textContent = 'Toca las imágenes en el orden del video. Ahora toca la que va en el lugar ' + (next + 1) + ' de ' + S.imgs.length + (NAMES[next] ? ' («' + NAMES[next] + '»)' : '') + '. Las que ya tocaste quedan en verde con su número.';
+    $('ordUndo').disabled = !next;
+    $('ordClose').textContent = next ? 'Cancelar' : 'Así están bien';
+  }
+  function ordOpen() {
+    if (S.busy || mk.busy || S.loading || S.checking || S.imgs.length < 2) return;
+    ord.open = true; ord.picks = []; ord.ids = S.imgs.map((im) => im.id); ordRender();
+  }
+  function ordClose() { ord.open = false; ord.picks = []; ordRender(); }
+  function ordPick(i) {
+    if (!ord.open) return;
+    if (S.busy || mk.busy || S.loading || S.checking) { ordShut(); return; }
+    if (ord.ids.join() !== S.imgs.map((im) => im.id).join()) { ordClose(); return; }
+    if (ord.picks.indexOf(i) >= 0 || i < 0 || i >= S.imgs.length) return;
+    ord.picks.push(i);
+    if (ord.picks.length < S.imgs.length) { ordRender(); return; }
+    const old = S.imgs.slice(); S.imgs = ord.picks.map((k) => old[k]);
+    ord.open = false; ord.picks = []; ordRender();
+    log('Orden tocado: ' + S.imgs.map((im, k) => (k + 1) + '. ' + im.name).join(' | '));
+    afterChange({where: 'stImg', msg: '✔ Listo: las imágenes quedaron en el orden que tocaste. Revisa el número de cada tarjeta.'});
+  }
+  $('ordImgs').onclick = () => { if (ord.open) ordClose(); else ordOpen(); };
+  $('ordUndo').onclick = () => { ord.picks.pop(); ordRender(); };
+  $('ordClose').onclick = ordClose;
+  $('revImgs').onclick = () => { if (S.busy || mk.busy || S.loading || S.checking || S.imgs.length < 2) return; S.imgs.reverse(); afterChange({where: 'stImg', msg: '✔ Invertí el orden de las imágenes: la 1 pasó a ser la ' + S.imgs.length + ' y así.'}); };
   mkRestore();
   const mkPrev = Array.from({length: COUNT}, (_, i) => $('mkText' + i).value.length); // para distinguir pegar (varios caracteres de golpe) de teclear
   for (let i = 0; i < COUNT; i++) $('mkText' + i).addEventListener('focus', () => { mkPrev[i] = $('mkText' + i).value.length; });
@@ -1567,7 +1638,7 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
   $('mkGo').onclick = mkGenerate;
   $('mkCancel').onclick = () => { if (mk.busy) { mk.cancel = true; $('mkCancel').disabled = true; setStatus('mkStatus', 'Cancelando…'); if (mk.cancelHook) mk.cancelHook(); } };
   $('mkClear').onclick = () => { if (mk.busy) return; mkPrev.fill(0); for (let i = 0; i < COUNT; i++) $('mkText' + i).value = ''; mkSaveTexts(); setStatus('mkStatus', 'Textos borrados.', 'good'); };
-  $('fImgs').onchange = async (e) => { const f = Array.from(e.target.files); e.target.value = ''; await addImages(f); };
+  $('fImgs').onchange = async (e) => { const f = Array.from(e.target.files); e.target.value = ''; await addImages(f); if (f.length >= 2 && S.imgs.length >= 2) { ordOpen(); try { $('ordBox').scrollIntoView({block: 'nearest'}); } catch (err) { /* nada */ } } };
   $('fAud').onchange = async (e) => { const f = Array.from(e.target.files); e.target.value = ''; await addAudios(f); };
   $('clearImgs').onclick = () => {
     if (!S.imgs.length) return;
@@ -1585,9 +1656,9 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
   document.querySelectorAll('input[name=group]').forEach((r) => r.addEventListener('change', () => { readSettings(); afterChange(); }));
   $('checkDev').onclick = async () => {
     if (S.busy || S.checking || mk.busy || S.loading) { if (!S.busy && !S.checking) setStatus('status2', 'Espera a que termine ' + (mk.busy ? 'de crear los audios' : 'de cargar tus archivos') + ' y vuelve a tocar «Revisar mi cel».', 'warn'); return; }
-    S.checking = true; S.cancel = false; $('checkDev').disabled = true; $('mkGo').disabled = true; refreshCreate(); setStatus('status2', 'Revisando tu cel…');
+    S.checking = true; ordShut(); S.cancel = false; $('checkDev').disabled = true; ['mkGo', 'pickImgs', 'pickAud', 'pickVoice'].forEach((id) => { $(id).disabled = true; }); refreshCreate(); renderImages(true); renderAudios(true); setStatus('status2', 'Revisando tu cel…');
     try { await checkDevice(); } catch (e) { setStatus('status2', 'No pude revisar: ' + errText(e), 'error'); }
-    finally { S.checking = false; S.cancel = false; $('checkDev').disabled = S.busy; $('mkGo').disabled = S.busy || mk.busy || S.loading; refreshCreate(); }
+    finally { S.checking = false; S.cancel = false; $('checkDev').disabled = S.busy; ['mkGo', 'pickImgs', 'pickAud', 'pickVoice'].forEach((id) => { $(id).disabled = S.busy || mk.busy || S.loading; }); refreshCreate(); renderImages(true); renderAudios(true); }
   };
   $('pvPlay').onclick = () => { if (pv.playing) { stopPreview(); } else startPreview(); };
   $('pvSlider').oninput = () => { if (!S.tl) return; const was = pv.playing; stopPreview(); pv.pos = S.tl.total * $('pvSlider').value / 1000; pvDraw(pv.pos); if (was) startPreview(); };
@@ -1602,7 +1673,7 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
 
   // ---------- recuperar tu trabajo si Chrome recarga la página ----------
   const SESS_DB = 'video_boxeo_session_v1', SESS_STORE = 'items';
-  const sess = {enabled: false, pending: null, sig: '', timer: 0, saving: false, err: '', saved: 0};
+  const sess = {ready: false, enabled: false, pending: null, sig: '', timer: 0, saving: false, err: '', saved: 0};
   function sessOpen() {
     return new Promise((res, rej) => {
       if (!window.indexedDB) return rej(new Error('Este Chrome no tiene almacenamiento local.'));
@@ -1653,9 +1724,10 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
   function sessWarnShow() { const w = $('sessWarn'), m = [sess.errMsg, sess.tabsMsg].filter(Boolean).join(' '); w.textContent = m; w.hidden = !m; }
   function sessWarn(msg) { sess.errMsg = msg || ''; sessWarnShow(); }
   function sessAsk() { // true = seguir. Con un trabajo guardado sin recuperar, pregunta antes de que se descarte
+    if (!sess.ready) { setStatus('status1', 'Espera un segundo: estoy revisando si tienes un trabajo guardado. Vuelve a tocar.', 'warn'); return false; }
     const p = sess.pending; if (!p) return true;
     let ok = false;
-    try { ok = confirm('Tienes un trabajo guardado (' + p.imgs.length + ' ' + plural(p.imgs.length, 'imagen', 'imágenes') + ' y ' + p.auds.length + ' ' + plural(p.auds.length, 'audio', 'audios') + '). Si sigues sin recuperarlo, se descarta. ¿Seguir sin recuperarlo?'); } catch (e) { ok = true; }
+    try { ok = confirm('Tienes un trabajo guardado (' + p.imgs.length + ' ' + plural(p.imgs.length, 'imagen', 'imágenes') + ' y ' + p.auds.length + ' ' + plural(p.auds.length, 'audio', 'audios') + '). Si sigues sin recuperarlo, se descarta. ¿Seguir sin recuperarlo?'); } catch (e) { ok = false; setStatus('status1', 'No pude mostrar la pregunta, así que no toqué tu trabajo guardado. Toca «Recuperar» o «Descartar» arriba.', 'warn'); }
     return ok;
   }
   function sessShow() {
@@ -1664,7 +1736,8 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
     try { if (p.savedAt) when = ' (guardado el ' + new Date(p.savedAt).toLocaleString('es-MX', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}) + ')'; } catch (e) { /* nada */ }
     $('sessText').textContent = 'Encontré tu trabajo anterior en este Chrome: ' + p.imgs.length + ' ' + plural(p.imgs.length, 'imagen', 'imágenes') + ' y ' + p.auds.length + ' ' + plural(p.auds.length, 'audio', 'audios') + when + '. ¿Lo recupero? Si empiezas a cargar o crear otros archivos sin recuperarlo, lo guardado se descarta.';
   }
-  async function sessInit() {
+  async function sessInit() { try { await sessInitRun(); } finally { sess.ready = true; } }
+  async function sessInitRun() {
     try {
       const recs = await sessRun('readonly', (st) => st.getAll());
       const imgs = recs.filter((r) => r && r.kind === 'img' && r.blob).sort((a, b) => a.pos - b.pos);
@@ -1687,17 +1760,18 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
     const p = sess.pending; if (!p) return;
     S.imgs.forEach(dropImage); S.imgs = []; stopOne(); S.auds = [];
     let err = '';
-    for (const r of p.imgs) {
+    for (const r of p.imgs.slice(0, COUNT)) {
       setStatus('stImg', 'Recuperando imagen ' + (S.imgs.length + 1) + ' de ' + p.imgs.length + '…');
       try { S.imgs.push(await makeImage(new File([r.blob], r.name || 'imagen', {type: r.type || r.blob.type || ''}))); renderImages(true); }
       catch (e) { err += ' ⚠ No pude recuperar la imagen ' + (r.pos + 1) + ' («' + r.name + '»): ' + errText(e) + ' Las que iban después subieron un lugar: agrégala otra vez y ponla en su lugar con «Lugar ' + (r.pos + 1) + '».'; log('Recuperar imagen ' + (r.pos + 1) + ' «' + r.name + '»: ' + errText(e)); }
     }
-    for (const r of p.auds) {
+    for (const r of p.auds.slice(0, COUNT)) {
       setStatus('stAud', 'Recuperando audio ' + (S.auds.length + 1) + ' de ' + p.auds.length + '…');
       try { S.auds.push(await makeAudio(r.blob, r.name || 'audio')); renderAudios(true); }
       catch (e) { err += ' ⚠ No pude recuperar el audio ' + (r.pos + 1) + ' («' + r.name + '»): ' + errText(e) + ' Los que iban después subieron un lugar: agrégalo otra vez y ponlo en su lugar con «Lugar ' + (r.pos + 1) + '».'; log('Recuperar audio ' + (r.pos + 1) + ' «' + r.name + '»: ' + errText(e)); }
     }
-    if (err && !S.imgs.length && !S.auds.length) { // no se pudo nada: el respaldo se queda como estaba para volver a intentar
+    if (err && ((p.imgs.length && !S.imgs.length) || (p.auds.length && !S.auds.length))) { // se perdió por completo una lista: el respaldo se queda como estaba para volver a intentar
+      S.imgs.forEach(dropImage); S.imgs = []; stopOne(); S.auds = [];
       afterChange({where: 'stImg', msg: 'No pude recuperar tu trabajo; lo guardado sigue intacto y puedes volver a tocar «Recuperar».', err}); return;
     }
     sess.pending = null; sess.enabled = true; sess.sig = ''; sessShow();
@@ -1737,7 +1811,7 @@ select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
     try { emb = ['about:', 'content:', 'file:'].includes(location.protocol) || window.self !== window.top; } catch (e) { emb = true; }
     if (emb) { setStatus('status1', 'Ojo: esta página está abierta dentro de otra app o desde un archivo. Ábrela desde su dirección de GitHub Pages en Chrome para que funcione completa.', 'warn'); log('Página incrustada o file:'); }
   })();
-  if (TEST) window.__VIDEO_TEST__ = {S, mk, sess, sessFlush, sessInit, sessRun,  mkGenerate, mkTexts, wavSpeed, wavParse, encLayout, analyzeImage, computeTimeline, zoomAt, imageAt, buildMp4, drawFrame, readSettings, readZip, problems};
+  if (TEST) window.__VIDEO_TEST__ = {S, mk, sess, sessFlush, sessInit, sessRun,  mkGenerate, mkTexts, wavSpeed, wavParse, encLayout, analyzeImage, computeTimeline, zoomAt, imageAt, buildMp4, drawFrame, readSettings, readZip, problems, ord, ordPick, ordOpen, sessAsk, setBusy};
 })();
 </script>
 </body>
