@@ -43,6 +43,7 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--accent);font-weight:6
 #diagBox{width:100%;min-height:150px;margin-top:8px;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace}
 footer{margin-top:18px;color:var(--muted);font-size:.82rem}
 @media(min-width:700px){.slots{grid-template-columns:1fr 1fr}}
+select.lugar{width:auto;min-height:36px;padding:4px 8px;font-size:.88rem}
 .mkc{margin:10px 0}.mkc label{margin:0 0 4px;font-size:.92rem}
 .mkc textarea{width:100%;min-height:78px;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:inherit;resize:vertical}
 .mkc textarea:read-only{opacity:.6}
@@ -55,14 +56,26 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   <h1>Video de Boxeo</h1>
   <p class="sub">Pon tus 7 imágenes y tus 7 audios (una imagen por audio, en el mismo orden). La app acomoda cada imagen dentro de la zona segura 9:16, calcula cuánto dura, aplica el zoom de tu guía y baja el video vertical 1080×1920 a 30 fps. Todo pasa en tu cel; no se sube nada.</p>
 
+  <p class="note warning" id="sessWarn" role="status" hidden></p>
+
+  <section class="panel" id="sessBox" hidden>
+    <h2>Recuperar tu trabajo</h2>
+    <p class="note" id="sessText"></p>
+    <div class="actions">
+      <button id="sessYes">Recuperar</button>
+      <button id="sessNo" class="secondary">Descartar</button>
+    </div>
+  </section>
+
   <section class="panel">
     <h2>1. Imágenes <span id="imgCount" class="count"></span></h2>
     <div class="actions">
       <button id="pickImgs">Agregar imágenes</button>
       <button id="clearImgs" class="secondary">Vaciar</button>
+      <button id="revImgs" class="secondary">Invertir orden</button>
     </div>
     <input id="fImgs" type="file" accept="image/*" multiple hidden>
-    <p class="note">Son 7, una por audio y en este orden: 1 gancho, 2 qué es, 3 paso 1, 4 paso 2, 5 paso 3, 6 error, 7 cierre. Puedes elegir varias a la vez; se agregan al final de la lista (no reemplazan las que ya tienes). Si el orden no es el correcto, usa ↑ ↓.</p>
+    <p class="note">Son 7, una por audio y en este orden: 1 gancho, 2 qué es, 3 paso 1, 4 paso 2, 5 paso 3, 6 error, 7 cierre. Puedes elegir varias a la vez; se agregan al final de la lista (no reemplazan las que ya tienes) y se quedan en el orden en que Chrome las entrega, sin reacomodarlas por nombre. Revisa que el número de cada tarjeta sea el lugar que quieres. Si no, cámbiala con «Lugar», con ↑ ↓ o con «Invertir orden». Agregar una por una también te deja el control total.</p>
     <div id="stImg" class="status" role="status" aria-live="polite"></div>
     <div id="imgList" class="slots"></div>
     <h3>Encuadre 9:16 (zona segura)</h3>
@@ -107,7 +120,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       <button id="clearAuds" class="secondary">Vaciar</button>
     </div>
     <input id="fAud" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.ogg,.zip,application/zip,application/x-zip-compressed" multiple hidden>
-    <p class="note">Son 7, uno por imagen y en el mismo orden. Lo más fácil: «Traer de la app de voz» trae de un toque los audios que generaste allá (reemplaza los que tengas aquí). Si bajaste el ZIP de la app de voz, elígelo con «Agregar audios o ZIP» y se abren todos juntos. También puedes elegir varios archivos a la vez; si el selector solo te deja uno, mantén presionado un archivo y luego toca los demás.</p>
+    <p class="note">Son 7, uno por imagen y en el mismo orden. Lo más fácil: «Traer de la app de voz» trae de un toque los audios que generaste allá (reemplaza los que tengas aquí). Los audios sueltos o del ZIP se acomodan por nombre (boxeo_01, boxeo_02…): revisa el número de cada tarjeta. Si bajaste el ZIP de la app de voz, elígelo con «Agregar audios o ZIP» y se abren todos juntos. También puedes elegir varios archivos a la vez; si el selector solo te deja uno, mantén presionado un archivo y luego toca los demás.</p>
     <div id="stAud" class="status" role="status" aria-live="polite"></div>
     <div id="audList" class="slots"></div>
     <div id="status1" class="status" role="status" aria-live="polite">Todavía no hay imágenes ni audios.</div>
@@ -186,7 +199,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       <textarea id="diagBox" readonly aria-label="Diagnóstico"></textarea>
     </details>
   </section>
-  <footer>Video v8. Todo se procesa en este navegador. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. La voz para crear audios se descarga de internet la primera vez (Hugging Face y un CDN) y se genera en tu cel. Las imágenes y audios no se guardan al cerrar la página; los textos y los audios creados sí quedan guardados en este Chrome.</footer>
+  <footer>Video v13. Todo se procesa en este navegador. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. La voz para crear audios se descarga de internet la primera vez (Hugging Face y un CDN) y se genera en tu cel. Tus imágenes y audios cargados se guardan en este Chrome por si la página se recarga (se borran con «Vaciar», «Descartar» o al cargar otros); los textos y los audios creados también quedan guardados.</footer>
 </main>
 
 <script>
@@ -208,7 +221,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   const S = {
     imgs: [], auds: [], group: 'A', lastGroup: '',
     zend: ZEND.slice(), kf: KF.slice(), fit: 'contain', curve: 'suave', gap: 0.2, tail: 0.5,
-    enc: {on: true, top: 12, bottom: 20, sides: 10, titleY: 17, same: true, ref: false},
+    enc: {on: true, top: 12, bottom: 20, sides: 10, titleY: 17, same: true, ref: false}, loading: false,
     tl: null, busy: false, cancel: false, outUrl: null, outBlob: null, outName: 'video_boxeo.mp4',
     diag: []
   };
@@ -224,7 +237,24 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
   function num(id, def, a, b) { const v = parseFloat(String($(id).value).replace(',', '.')); return Number.isFinite(v) ? clamp(v, a, b) : def; }
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
-  function btn(label, cls, onclick, aria, disabled) { const b = el('button', cls, label); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.disabled = S.busy || mk.busy || !!disabled; b.onclick = onclick; return b; }
+
+  // ---------- candado de carga: una sola carga a la vez (si no, dos cargas seguidas se mezclan y pasan de 7) ----------
+  function refreshCreate() { $('create').disabled = !!(S.busy || mk.busy || S.loading || S.checking || problems().block.length > 0); }
+  function lockUi(b) {
+    S.loading = b;
+    ['pickImgs', 'pickAud', 'pickVoice', 'mkGo', 'sessYes', 'sessNo'].forEach((id) => { $(id).disabled = b || S.busy || mk.busy; });
+    renderImages(true); renderAudios(true);
+    refreshCreate();
+  }
+  async function withLoading(statusId, fn, keepSess) {
+    if (S.loading || S.busy || mk.busy || S.checking) {
+      setStatus(statusId, S.busy ? 'Espera a que termine el video.' : S.checking ? 'Espera a que termine «Revisar mi cel».' : mk.busy ? 'Espera a que termine de crear los audios.' : 'Espera: todavía estoy cargando lo anterior. Cuando termine, agrega más.', 'warn');
+      return;
+    }
+    lockUi(true);
+    try { await fn(); } finally { lockUi(false); }
+  }
+  function btn(label, cls, onclick, aria, disabled) { const b = el('button', cls, label); b.type = 'button'; if (aria) b.setAttribute('aria-label', aria); b.disabled = S.busy || mk.busy || S.loading || !!disabled; b.onclick = onclick; return b; }
   function plural(n, one, many) { return n === 1 ? one : many; }
 
   const ZE_IDS = [0, 1, 2, 3, 4, 5, 6].map((k) => 'ze' + k);
@@ -440,9 +470,16 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     const bg = cornerColor(bmp);
     return {id: ++uid, file, name: file.name, bmp, ow, oh, bg, an, thumb: makeThumb(bmp, bg), isNew: true};
   }
-  function dropImage(im) { try { im.bmp.close(); } catch (e) { /* nada */ } }
-  async function addImages(files) {
-    const list = Array.from(files).sort(natural);
+  function dropImage(im) { // libera la memoria de la imagen (ImageBitmap se cierra; el lienzo del encuadre se reduce a 0)
+    try {
+      const b = im && im.bmp;
+      if (b && typeof b.close === 'function') b.close(); else if (b) { b.width = 0; b.height = 0; }
+      const c = im && im.an && im.an.cv; if (c && c !== b) { c.width = 0; c.height = 0; }
+    } catch (e) { /* nada */ }
+  }
+  function addImages(files) { return withLoading('stImg', () => addImagesRun(files)); }
+  async function addImagesRun(files) {
+    const list = Array.from(files); // se respeta el orden en que Chrome las entrega: no se reacomodan por nombre
     if (!list.length) return;
     let added = 0, skipped = 0, err = '';
     for (let k = 0; k < list.length; k++) {
@@ -451,9 +488,10 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       try { S.imgs.push(await makeImage(list[k])); added++; renderImages(true); }
       catch (e) { err += ' ⚠ ' + errText(e); log('Imagen «' + list[k].name + '»: ' + errText(e)); }
     }
-    afterChange({where: 'stImg', msg: (added ? '✔ Agregué ' + added + ' ' + plural(added, 'imagen', 'imágenes') + '. Ya tienes ' + S.imgs.length + '.' : 'No agregué ninguna imagen.') + (skipped ? ' No cupieron ' + skipped + ': son 7 imágenes.' : ''), err});
+    afterChange({where: 'stImg', msg: (added ? '✔ Agregué ' + added + ' ' + plural(added, 'imagen', 'imágenes') + '. Ya tienes ' + S.imgs.length + '.' : 'No agregué ninguna imagen.') + (skipped ? ' No cupieron ' + skipped + ': son 7 imágenes.' : '') + (added > 1 ? ' Quedaron en el orden en que Chrome las dio: revisa el número de cada tarjeta y usa «Lugar» o ↑ ↓ si hace falta.' : ''), err});
   }
-  async function replaceImage(i, file) {
+  function replaceImage(i, file) { return withLoading('stImg', () => replaceImageRun(i, file)); }
+  async function replaceImageRun(i, file) {
     setStatus('stImg', 'Cargando y encuadrando la imagen…');
     try {
       const n = await makeImage(file); const old = S.imgs[i];
@@ -522,7 +560,8 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     if (!(buf.duration > 0.2)) throw new Error('El audio «' + name + '» está vacío o es muy corto.');
     return {id: ++uid, blob, name, buf, isNew: true};
   }
-  async function addAudios(files) {
+  function addAudios(files) { return withLoading('stAud', () => addAudiosRun(files)); }
+  async function addAudiosRun(files) {
     setStatus('stAud', 'Leyendo archivos…');
     const {items, err: zerr} = await expandAudioFiles(Array.from(files));
     let added = 0, skipped = 0, err = zerr;
@@ -534,7 +573,8 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     }
     afterChange({where: 'stAud', msg: (added ? '✔ Agregué ' + added + ' ' + plural(added, 'audio', 'audios') + '. Ya tienes ' + S.auds.length + '.' : 'No agregué ningún audio.') + (skipped ? ' No cupieron ' + skipped + ': son 7 audios.' : ''), err});
   }
-  async function replaceAudio(i, file) {
+  function replaceAudio(i, file) { return withLoading('stAud', () => replaceAudioRun(i, file)); }
+  async function replaceAudioRun(i, file) {
     setStatus('stAud', 'Leyendo audio…');
     try {
       const {items, err} = await expandAudioFiles([file]);
@@ -566,19 +606,29 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       });
     } finally { db.close(); }
   }
-  async function pickVoice() {
+  function pickVoice() { return withLoading('stAud', () => pickVoiceRun()); }
+  async function pickVoiceRun() {
     setStatus('stAud', 'Buscando audios de la app de voz…');
     try {
-      const recs = (await readVoiceDb()).filter((r) => r && Number.isInteger(r.index) && r.blob).sort((a, b) => a.index - b.index);
-      if (!recs.length) throw new Error('NO_DB');
+      const all = (await readVoiceDb()).filter((r) => r && Number.isInteger(r.index) && r.index >= 0 && r.index < COUNT && r.blob);
+      if (!all.length) throw new Error('NO_DB');
+      const byIdx = new Map(); all.forEach((r) => byIdx.set(r.index, r));
+      let n = 0; while (n < COUNT && byIdx.has(n)) n++; // solo los que van seguidos desde el audio 1, para que cada audio quede en su lugar
+      if (n === 0) {
+        setStatus('stAud', 'En la app de voz falta el audio 1, y los audios tienen que ir seguidos desde el 1 para quedar en su lugar. No cambié nada. Genera el audio 1 allá, o créalos aquí escribiendo el texto, y vuelve a tocar.', 'warn');
+        log('Voz: falta el audio 1; había índices ' + all.map((r) => r.index + 1).join(','));
+        return;
+      }
       const nuevos = []; let err = '';
-      for (const r of recs.slice(0, COUNT)) {
-        try { nuevos.push(await makeAudio(r.blob, 'boxeo_' + String(r.index + 1).padStart(2, '0') + '.wav (app de voz)')); }
-        catch (e) { err += ' ⚠ No pude leer el audio ' + (r.index + 1) + ' de la app de voz: ' + errText(e); log('Voz ' + (r.index + 1) + ': ' + errText(e)); }
+      for (let k = 0; k < n; k++) {
+        try { nuevos.push(await makeAudio(byIdx.get(k).blob, 'boxeo_' + String(k + 1).padStart(2, '0') + '.wav (app de voz)')); }
+        catch (e) { err += ' ⚠ No pude leer el audio ' + (k + 1) + ' de la app de voz: ' + errText(e) + ' Traje solo los anteriores a ese.'; log('Voz ' + (k + 1) + ': ' + errText(e)); break; }
       }
       if (!nuevos.length) throw new Error('No pude leer ningún audio de la app de voz.');
       stopOne(); S.auds = nuevos;
-      const falt = recs.length < 7 ? ' La app de voz tenía solo ' + recs.length + '; si faltan, genera los demás allá o agrégalos del cel.' : '';
+      const sobran = all.length - n;
+      const falt = (nuevos.length === n && sobran > 0) ? ' Falta el audio ' + (n + 1) + ' en la app de voz, así que no traje los que van después; genera ese allá y vuelve a tocar.'
+        : (nuevos.length < COUNT && !err ? ' La app de voz tenía solo ' + nuevos.length + '; si faltan, genera los demás allá o agrégalos del cel.' : '');
       afterChange({where: 'stAud', msg: '✔ Traje ' + nuevos.length + ' ' + plural(nuevos.length, 'audio', 'audios') + ' de la app de voz (reemplazaron los anteriores).' + falt, err});
     } catch (e) {
       if (e.message === 'NO_DB') setStatus('stAud', 'No encontré audios de la app de voz en este Chrome. Genera los audios en la app de voz (desde esta misma página web) o usa «Agregar audios o ZIP».', 'warn');
@@ -646,11 +696,12 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     else pieces = nonEmpty.map(mkStripNum);
     return pieces.map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
   }
-  function mkTrySplit(elm) { // si pegas los 7 juntos, se reparten solos
+  function mkTrySplit(elm) { // si pegas los 7 juntos en un cuadro (con los demás vacíos), se reparten solos
     const raw = (elm.value || '').replace(/\r/g, '').trim();
     if (!raw || raw.indexOf('\n') === -1) return false;
     const pieces = mkSplit(raw);
     if (pieces.length !== COUNT) return false;
+    for (let i = 0; i < COUNT; i++) if ($('mkText' + i) !== elm && $('mkText' + i).value.trim()) return 'no'; // hay texto en otros cuadros: no se borra
     pieces.forEach((t, i) => { $('mkText' + i).value = t; });
     return true;
   }
@@ -754,6 +805,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     throw new Error('la voz ' + mk.voice + ' no está en el catálogo de este motor. Voces en español: ' + (keys.filter((k) => /^es_/.test(k)).join(', ') || 'ninguna'));
   }
   function mkProgress(p) {
+    if (!mk.busy || mk.cancel) return;
     if (p && p.total > 0) {
       const pct = Math.min(100, Math.round(p.loaded * 100 / p.total)), file = String(p.url || '').split('?')[0].split('/').pop() || 'archivo';
       setStatus('mkStatus', 'Descargando ' + file + ': ' + pct + '% (' + (p.loaded / 1048576).toFixed(1) + ' de ' + (p.total / 1048576).toFixed(1) + ' MB)…');
@@ -811,14 +863,17 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     for (let i = 0; i < COUNT; i++) $('mkText' + i).readOnly = b;
     $('mkCancel').disabled = !b;
     $('clearAuds').disabled = b || S.busy || !S.auds.length;
-    $('create').disabled = b || S.busy || problems().block.length > 0;
+    refreshCreate();
     renderImages(true); renderAudios(true);
   }
   async function mkGenerate() {
-    if (mk.busy || S.busy) return;
+    if (S.checking) { setStatus('mkStatus', 'Espera a que termine «Revisar mi cel» y vuelve a tocar «Crear los 7 audios».', 'warn'); return; }
+    if (mk.busy || S.busy || S.loading) return;
     const texts = mkTexts(), empty = texts.findIndex((t) => !t.trim());
     if (empty !== -1) { setStatus('mkStatus', 'Falta el texto del audio ' + (empty + 1) + '. Escribe los 7 antes de crear.', 'error'); $('mkText' + empty).focus(); return; }
+    if (!sessAsk()) return;
     stopOne(); stopPreview(); mk.cancel = false; mkSetBusy(true); $('mkBar').style.width = '0%';
+    const CANCELED = {}; const cancelP = new Promise((res) => { mk.cancelHook = () => res(CANCELED); });
     const useVoice = mk.voice, useSpeed = mk.speed, made = []; let lastSecs = 0, speedFailed = false;
     try {
       const tts = mkEngine();
@@ -826,7 +881,8 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
         if (mk.cancel) break;
         setStatus('mkStatus', 'Creando el audio ' + (i + 1) + ' de 7 (la pantalla puede ir lenta; es normal)…' + (lastSecs ? ' El anterior tardó ' + lastSecs + ' s.' : ''));
         const t0 = performance.now();
-        const blob = await tts.predict({text: texts[i], voiceId: useVoice}, mkProgress);
+        const blob = await Promise.race([tts.predict({text: texts[i], voiceId: useVoice}, mkProgress), cancelP]); // si cancelas, no espera al motor
+        if (blob === CANCELED || mk.cancel) break;
         lastSecs = Math.round((performance.now() - t0) / 1000);
         if (!(blob instanceof Blob) || blob.size === 0) throw new Error('El texto ' + (i + 1) + ' devolvió un audio vacío.');
         const adj = await wavSpeed(blob, useSpeed); if (!adj.adjusted) speedFailed = true;
@@ -840,6 +896,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
         for (const r of made) nuevos.push(await makeAudio(r.blob, 'boxeo_' + String(r.index + 1).padStart(2, '0') + '.wav (creado aquí)'));
         let saveErr = '';
         for (const r of made) { try { await mkDbPut(r); } catch (e) { saveErr = ' (No pude guardarlos para la app de voz, pero aquí ya están listos.)'; log('Guardar audio ' + (r.index + 1) + ': ' + errText(e)); } }
+        if (sess.pending) sessDiscardPending();
         stopOne(); S.auds = nuevos; mk.busy = false;
         const msg = '✔ Creé los 7 audios con la voz ' + (MK_LABELS[useVoice] || useVoice) + ' y los puse en orden.' + (speedFailed ? ' Aviso: no pude ajustar la velocidad en algún audio; quedó a velocidad normal.' : '') + saveErr;
         setStatus('mkStatus', msg, speedFailed ? 'warn' : 'good');
@@ -849,7 +906,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       log('Crear audios: ' + errText(e) + (e && e.detail ? ' | ' + e.detail.join(' | ') : ''));
       setStatus('mkStatus', 'No pude crear los audios: ' + mkReadable(e) + ' Abajo, en «Detalle técnico», puedes copiar el diagnóstico.', 'error');
       showDiag();
-    } finally { mkSetBusy(false); }
+    } finally { mk.cancelHook = null; mkSetBusy(false); }
   }
 
   // ---------- línea de tiempo ----------
@@ -898,7 +955,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   function renderImages(keep) {
     const box = $('imgList'); box.textContent = '';
     $('imgCount').textContent = S.imgs.length ? '(' + S.imgs.length + ' de ' + COUNT + ')' : '';
-    $('clearImgs').disabled = S.busy || !S.imgs.length;
+    $('clearImgs').disabled = S.busy || mk.busy || S.loading || !S.imgs.length; $('revImgs').disabled = S.busy || mk.busy || S.loading || S.imgs.length < 2;
     if (!S.imgs.length) { box.appendChild(el('p', 'note', 'Todavía no hay imágenes. Toca «Agregar imágenes».')); return; }
     S.imgs.forEach((im, i) => {
       const card = el('div', 'slot' + (im.isNew ? ' new' : '') + (moves(i) ? ' anim' : '')); if (!keep) im.isNew = false;
@@ -919,6 +976,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       info.appendChild(el('div', 'meta' + (moves(i) ? ' ok' : ''), (moves(i) ? '⟳ ' : '') + zoomText(i)));
       const bt = el('div', 'slotbtns');
       bt.append(
+        placeSel(S.imgs.length, i, 'Poner la imagen ' + (i + 1) + ' en otro lugar', (j) => { if (moveTo(S.imgs, i, j)) afterChange({where: 'stImg', msg: '✔ Puse la imagen en el lugar ' + (j + 1) + '.'}); }),
         btn('↑', 'secondary small', () => { if (moveItem(S.imgs, i, -1)) afterChange(); }, 'Subir la imagen ' + (i + 1), i === 0),
         btn('↓', 'secondary small', () => { if (moveItem(S.imgs, i, 1)) afterChange(); }, 'Bajar la imagen ' + (i + 1), i === S.imgs.length - 1),
         btn('Cambiar', 'secondary small', () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => { if (inp.files[0]) replaceImage(i, inp.files[0]); }; inp.click(); }, 'Cambiar la imagen ' + (i + 1)),
@@ -930,7 +988,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   function renderAudios(keep) {
     const box = $('audList'); box.textContent = '';
     $('audCount').textContent = S.auds.length ? '(' + S.auds.length + ' de ' + COUNT + ')' : '';
-    $('clearAuds').disabled = S.busy || !S.auds.length;
+    $('clearAuds').disabled = S.busy || mk.busy || S.loading || !S.auds.length;
     if (!S.auds.length) { box.appendChild(el('p', 'note', 'Todavía no hay audios.')); return; }
     S.auds.forEach((a, i) => {
       const card = el('div', 'slot' + (a.isNew ? ' new' : '')); if (!keep) a.isNew = false;
@@ -941,6 +999,7 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       info.appendChild(el('div', 'meta ' + (S.imgs[i] ? '' : 'miss'), S.imgs[i] ? 'Va con la imagen ' + (i + 1) : '⚠ Aún no hay imagen ' + (i + 1)));
       const bt = el('div', 'slotbtns');
       bt.append(
+        placeSel(S.auds.length, i, 'Poner el audio ' + (i + 1) + ' en otro lugar', (j) => { if (moveTo(S.auds, i, j)) { stopOne(); afterChange({where: 'stAud', msg: '✔ Puse el audio en el lugar ' + (j + 1) + '.'}); } }),
         btn(one.a === a ? '■ Parar' : '▶ Escuchar', 'secondary small', () => { playOne(a); }, 'Escuchar el audio ' + (i + 1)),
         btn('↑', 'secondary small', () => { if (moveItem(S.auds, i, -1)) afterChange(); }, 'Subir el audio ' + (i + 1), i === 0),
         btn('↓', 'secondary small', () => { if (moveItem(S.auds, i, 1)) afterChange(); }, 'Bajar el audio ' + (i + 1), i === S.auds.length - 1),
@@ -950,6 +1009,8 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
       info.appendChild(bt); card.append(badge, info); box.appendChild(card);
     });
   }
+  function moveTo(arr, i, j) { if (j < 0 || j >= arr.length || j === i) return false; const x = arr.splice(i, 1)[0]; arr.splice(j, 0, x); return true; }
+  function placeSel(n, i, label, onPick) { const sel = document.createElement('select'); sel.className = 'small lugar'; sel.setAttribute('aria-label', label); sel.disabled = S.busy || mk.busy || S.loading; for (let k = 1; k <= n; k++) { const o = document.createElement('option'); o.value = String(k); o.textContent = 'Lugar ' + k; sel.appendChild(o); } sel.value = String(i + 1); sel.onchange = () => onPick(parseInt(sel.value, 10) - 1); return sel; }
   function moveItem(arr, i, d) { const j = i + d; if (j < 0 || j >= arr.length) return false; const t = arr[i]; arr[i] = arr[j]; arr[j] = t; return true; }
   function tableText() {
     if (!S.tl) return '';
@@ -988,7 +1049,9 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     const P = problems();
     if (P.block.length) { setStatus('status1', P.block.join(' '), 'warn'); setStatus('status2', 'Falta cargar imágenes y audios.'); }
     else { setStatus('status1', 'Listo: 7 imágenes y 7 audios. Duración total ' + fmt(S.tl.total) + '.', 'good'); setStatus('status2', 'Todo listo. Toca «Crear video».'); }
-    $('create').disabled = S.busy || mk.busy || P.block.length > 0;
+    refreshCreate();
+    if (sess.pending && (S.imgs.length || S.auds.length)) sessDiscardPending(); // ya entró algo nuevo: el respaldo viejo ya no aplica
+    else sessQueue();
   }
 
   // ---------- vista previa ----------
@@ -1384,16 +1447,17 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   let wakeLock = null;
   function setBusy(b) {
     S.busy = b;
-    ['pickImgs', 'pickVoice', 'pickAud', 'checkDev', 'mkGo', 'mkVoice', 'mkSpeed', 'mkClear', 'fit', 'encOn', 'encTop', 'encBottom', 'encSides', 'encTitleY', 'encSame', 'method', 'res', 'bitrate', 'gap', 'tail', 'curve', 'z0', 'z1', 'z2'].concat(ZE_IDS).forEach((id) => { $(id).disabled = b; });
+    ['pickImgs', 'revImgs', 'pickVoice', 'pickAud', 'checkDev', 'mkGo', 'mkVoice', 'mkSpeed', 'mkClear', 'fit', 'encOn', 'encTop', 'encBottom', 'encSides', 'encTitleY', 'encSame', 'method', 'res', 'bitrate', 'gap', 'tail', 'curve', 'z0', 'z1', 'z2'].concat(ZE_IDS).forEach((id) => { $(id).disabled = b; });
     document.querySelectorAll('input[name=group]').forEach((r) => { r.disabled = b; });
     readSettings();
-    $('create').disabled = b || problems().block.length > 0; $('cancel').disabled = !b;
+    refreshCreate(); $('cancel').disabled = !b;
     if (b) stopOne();
     renderImages(); renderAudios(); updatePreviewUi();
   }
   function setProgress(p, msg) { $('bar').style.width = Math.round(clamp(p, 0, 1) * 100) + '%'; if (msg) setStatus('status2', msg); }
   async function createVideo() {
-    if (S.busy || mk.busy) return;
+    if (S.busy) return;
+    if (mk.busy || S.loading || S.checking) { setStatus('status2', 'Espera: todavía estoy ' + (S.checking ? 'revisando tu cel' : mk.busy ? 'creando los audios' : 'cargando tus archivos') + '. Cuando termine, toca «Crear video».', 'warn'); return; }
     readSettings(); computeTimeline(); saveSettings();
     if (!S.tl || problems().block.length) { setStatus('status2', 'Revisa las imágenes y los audios. ' + problems().block.join(' '), 'warn'); return; }
     stopPreview(); S.cancel = false; setBusy(true); $('result').hidden = true; setProgress(0, 'Empezando…');
@@ -1464,10 +1528,11 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     showDiag();
   }
   function diagText() {
-    const L = ['App: Video v8', 'UA: ' + navigator.userAgent, 'Contexto seguro: ' + window.isSecureContext, 'Protocolo: ' + location.protocol,
+    const L = ['App: Video v13', 'UA: ' + navigator.userAgent, 'Contexto seguro: ' + window.isSecureContext, 'Protocolo: ' + location.protocol,
       'VideoEncoder: ' + (typeof VideoEncoder), 'AudioEncoder: ' + (typeof AudioEncoder), 'MediaRecorder: ' + (typeof MediaRecorder),
       'Ajustes: grupo ' + S.group + ', ' + S.imgs.length + ' imágenes, ' + S.auds.length + ' audios, zoom final ' + S.zend.join('/') + ', fotogramas clave imagen 4 ' + S.kf.join('/') + ', curva ' + S.curve + ', pausas ' + S.gap + '/' + S.tail,
       'Encuadre: ' + (S.enc.on ? 'sí' : 'no') + ' (arriba ' + S.enc.top + ' %, abajo ' + S.enc.bottom + ' %, lados ' + S.enc.sides + ' %, título ' + S.enc.titleY + ' %, misma altura ' + (S.enc.same ? 'sí' : 'no') + ') · imágenes encuadradas: ' + S.imgs.filter((im) => im.an && im.an.ok).length + ' de ' + S.imgs.length,
+      'Trabajo guardado: ' + (sess.pending ? 'pendiente de recuperar' : sess.err ? 'error (' + sess.err + ')' : sess.enabled ? (sess.saved ? 'sí' : 'activo') : 'no activo'),
       'Voz: motor ' + (mk.good || '—') + ', voz ' + mk.voice + ', velocidad ' + mk.speed,
       'Duración total: ' + (S.tl ? S.tl.total.toFixed(2) + ' s, ' + S.tl.frames + ' fotogramas' : '—'), '--- registro ---'];
     return L.concat(S.diag).join('\n');
@@ -1481,19 +1546,27 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
     const inp = el('input'); inp.id = 'ze' + k; inp.type = 'number'; inp.inputMode = 'decimal'; inp.min = '100'; inp.max = '115'; inp.step = '1'; inp.value = String(d);
     f.append(l, inp); $('zoomGrid').appendChild(f);
   });
-  $('pickImgs').onclick = () => $('fImgs').click();
-  $('pickAud').onclick = () => $('fAud').click();
-  $('pickVoice').onclick = pickVoice;
+  $('pickImgs').onclick = () => { if (sessAsk()) $('fImgs').click(); };
+  $('pickAud').onclick = () => { if (sessAsk()) $('fAud').click(); };
+  $('pickVoice').onclick = () => { if (sessAsk()) pickVoice(); };
+  $('revImgs').onclick = () => { if (S.busy || mk.busy || S.loading || S.imgs.length < 2) return; S.imgs.reverse(); afterChange({where: 'stImg', msg: '✔ Invertí el orden de las imágenes: la 1 pasó a ser la ' + S.imgs.length + ' y así.'}); };
   mkRestore();
+  const mkPrev = Array.from({length: COUNT}, (_, i) => $('mkText' + i).value.length); // para distinguir pegar (varios caracteres de golpe) de teclear
+  for (let i = 0; i < COUNT; i++) $('mkText' + i).addEventListener('focus', () => { mkPrev[i] = $('mkText' + i).value.length; });
   for (let i = 0; i < COUNT; i++) $('mkText' + i).addEventListener('input', () => {
-    if (!mk.busy && mkTrySplit($('mkText' + i))) { mkSaveTexts(); setStatus('mkStatus', 'Se repartieron los 7 textos, uno en cada cuadro.', 'good'); return; }
+    const added = $('mkText' + i).value.length - mkPrev[i]; mkPrev[i] = $('mkText' + i).value.length;
+    if (!mk.busy && added > 1) {
+      const sp = mkTrySplit($('mkText' + i));
+      if (sp === true) { mkSaveTexts(); setStatus('mkStatus', 'Se repartieron los 7 textos, uno en cada cuadro.', 'good'); return; }
+      if (sp === 'no') setStatus('mkStatus', 'Pegaste 7 textos juntos, pero ya hay texto en otros cuadros y no los borré. Para repartirlos solos: toca «Borrar textos» y vuelve a pegarlos.', 'warn');
+    }
     mkSaveTexts();
   });
   $('mkVoice').addEventListener('change', () => { mk.voice = $('mkVoice').value; mkSaveVoice(); setStatus('mkStatus', 'Cambiaste la voz: toca «Crear los 7 audios» para hacerlos otra vez.', 'good'); });
   $('mkSpeed').addEventListener('change', () => { mk.speed = parseFloat($('mkSpeed').value) || 1; mkSaveVoice(); setStatus('mkStatus', 'Cambiaste la velocidad: toca «Crear los 7 audios» para hacerlos otra vez.', 'good'); });
   $('mkGo').onclick = mkGenerate;
-  $('mkCancel').onclick = () => { if (mk.busy) { mk.cancel = true; $('mkCancel').disabled = true; setStatus('mkStatus', 'Cancelación pedida. Termino el audio en curso y no empiezo el siguiente.'); } };
-  $('mkClear').onclick = () => { if (mk.busy) return; for (let i = 0; i < COUNT; i++) $('mkText' + i).value = ''; mkSaveTexts(); setStatus('mkStatus', 'Textos borrados.', 'good'); };
+  $('mkCancel').onclick = () => { if (mk.busy) { mk.cancel = true; $('mkCancel').disabled = true; setStatus('mkStatus', 'Cancelando…'); if (mk.cancelHook) mk.cancelHook(); } };
+  $('mkClear').onclick = () => { if (mk.busy) return; mkPrev.fill(0); for (let i = 0; i < COUNT; i++) $('mkText' + i).value = ''; mkSaveTexts(); setStatus('mkStatus', 'Textos borrados.', 'good'); };
   $('fImgs').onchange = async (e) => { const f = Array.from(e.target.files); e.target.value = ''; await addImages(f); };
   $('fAud').onchange = async (e) => { const f = Array.from(e.target.files); e.target.value = ''; await addAudios(f); };
   $('clearImgs').onclick = () => {
@@ -1510,7 +1583,12 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   };
   ['curve', 'z0', 'z1', 'z2', 'gap', 'tail', 'method', 'res', 'bitrate', 'fit', 'encOn', 'encTop', 'encBottom', 'encSides', 'encTitleY', 'encSame', 'encRef'].concat(ZE_IDS).forEach((id) => $(id).addEventListener('change', () => { readSettings(); syncZoomInputs(); saveSettings(); afterChange(); }));
   document.querySelectorAll('input[name=group]').forEach((r) => r.addEventListener('change', () => { readSettings(); afterChange(); }));
-  $('checkDev').onclick = async () => { if (S.busy) return; setStatus('status2', 'Revisando tu cel…'); try { await checkDevice(); } catch (e) { setStatus('status2', 'No pude revisar: ' + errText(e), 'error'); } };
+  $('checkDev').onclick = async () => {
+    if (S.busy || S.checking || mk.busy || S.loading) { if (!S.busy && !S.checking) setStatus('status2', 'Espera a que termine ' + (mk.busy ? 'de crear los audios' : 'de cargar tus archivos') + ' y vuelve a tocar «Revisar mi cel».', 'warn'); return; }
+    S.checking = true; S.cancel = false; $('checkDev').disabled = true; $('mkGo').disabled = true; refreshCreate(); setStatus('status2', 'Revisando tu cel…');
+    try { await checkDevice(); } catch (e) { setStatus('status2', 'No pude revisar: ' + errText(e), 'error'); }
+    finally { S.checking = false; S.cancel = false; $('checkDev').disabled = S.busy; $('mkGo').disabled = S.busy || mk.busy || S.loading; refreshCreate(); }
+  };
   $('pvPlay').onclick = () => { if (pv.playing) { stopPreview(); } else startPreview(); };
   $('pvSlider').oninput = () => { if (!S.tl) return; const was = pv.playing; stopPreview(); pv.pos = S.tl.total * $('pvSlider').value / 1000; pvDraw(pv.pos); if (was) startPreview(); };
   $('copyTable').onclick = async () => { try { await navigator.clipboard.writeText(tableText()); setStatus('status1', 'Tabla copiada.', 'good'); } catch (e) { setStatus('status1', 'No pude copiar. Mantén presionada la tabla para copiarla a mano.', 'warn'); } };
@@ -1521,14 +1599,145 @@ footer{margin-top:18px;color:var(--muted);font-size:.82rem}
   $('copyDiag').onclick = async () => { showDiag(); try { await navigator.clipboard.writeText($('diagBox').value); setStatus('status2', 'Diagnóstico copiado.', 'good'); } catch (e) { $('diagBox').select(); setStatus('status2', 'Selecciona el texto y cópialo a mano.', 'warn'); } };
   window.addEventListener('beforeunload', (e) => { if (S.busy) { e.preventDefault(); e.returnValue = ''; } });
 
+
+  // ---------- recuperar tu trabajo si Chrome recarga la página ----------
+  const SESS_DB = 'video_boxeo_session_v1', SESS_STORE = 'items';
+  const sess = {enabled: false, pending: null, sig: '', timer: 0, saving: false, err: '', saved: 0};
+  function sessOpen() {
+    return new Promise((res, rej) => {
+      if (!window.indexedDB) return rej(new Error('Este Chrome no tiene almacenamiento local.'));
+      let done = false; const to = setTimeout(() => { if (!done) { done = true; rej(new Error('El almacenamiento tardó demasiado en responder.')); } }, 8000);
+      const r = indexedDB.open(SESS_DB, 1);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(SESS_STORE)) r.result.createObjectStore(SESS_STORE, {keyPath: 'key'}); };
+      r.onsuccess = () => { if (done) { try { r.result.close(); } catch (e) { /* nada */ } return; } done = true; clearTimeout(to); res(r.result); };
+      r.onerror = () => { if (done) return; done = true; clearTimeout(to); rej(r.error || new Error('No pude abrir el almacenamiento.')); };
+      r.onblocked = () => { if (done) return; done = true; clearTimeout(to); rej(new Error('almacenamiento bloqueado')); };
+    });
+  }
+  async function sessRun(mode, work) {
+    const db = await sessOpen();
+    try {
+      return await new Promise((res, rej) => {
+        let out; const tx = db.transaction(SESS_STORE, mode);
+        try { out = work(tx.objectStore(SESS_STORE)); } catch (e) { try { tx.abort(); } catch (e2) { /* nada */ } return rej(e); }
+        tx.oncomplete = () => res(out && 'result' in out ? out.result : undefined);
+        tx.onerror = () => rej(tx.error || new Error('No pude guardar.')); tx.onabort = () => rej(tx.error || new Error('Guardado cancelado.'));
+      });
+    } finally { db.close(); }
+  }
+  function sessSig() { return S.imgs.map((i) => i.id).join(',') + '|' + S.auds.map((a) => a.id).join(','); }
+  function sessQueue() {
+    if (!sess.enabled) return;
+    clearTimeout(sess.timer); sess.timer = setTimeout(sessFlush, 150);
+  }
+  async function sessFlush() {
+    if (!sess.enabled) return;
+    clearTimeout(sess.timer);
+    if (S.loading || sess.saving) { sess.timer = setTimeout(sessFlush, 700); return; }
+    const sig = sessSig(); if (sig === sess.sig) return;
+    sess.saving = true;
+    const imgs = S.imgs.slice(), auds = S.auds.slice(), now = Date.now();
+    try {
+      await sessRun('readwrite', (st) => {
+        st.clear();
+        imgs.forEach((im, i) => { if (im.file) st.put({key: 'img' + i, kind: 'img', pos: i, name: im.name, type: im.file.type || '', blob: im.file, savedAt: now}); });
+        auds.forEach((a, i) => { if (a.blob) st.put({key: 'aud' + i, kind: 'aud', pos: i, name: a.name, type: a.blob.type || '', blob: a.blob, savedAt: now}); });
+      });
+      sess.sig = sig; sess.err = ''; sess.saved = now; sessWarn('');
+    } catch (e) {
+      sess.err = errText(e); log('Guardar trabajo: ' + sess.err);
+      sessWarn('⚠ No pude guardar tus archivos en este Chrome (' + sess.err + '). Si la página se recarga, tendrás que cargarlos otra vez.');
+    } finally { sess.saving = false; }
+    if (!sess.err && sessSig() !== sess.sig) sessQueue();
+  }
+  function sessWarnShow() { const w = $('sessWarn'), m = [sess.errMsg, sess.tabsMsg].filter(Boolean).join(' '); w.textContent = m; w.hidden = !m; }
+  function sessWarn(msg) { sess.errMsg = msg || ''; sessWarnShow(); }
+  function sessAsk() { // true = seguir. Con un trabajo guardado sin recuperar, pregunta antes de que se descarte
+    const p = sess.pending; if (!p) return true;
+    let ok = false;
+    try { ok = confirm('Tienes un trabajo guardado (' + p.imgs.length + ' ' + plural(p.imgs.length, 'imagen', 'imágenes') + ' y ' + p.auds.length + ' ' + plural(p.auds.length, 'audio', 'audios') + '). Si sigues sin recuperarlo, se descarta. ¿Seguir sin recuperarlo?'); } catch (e) { ok = true; }
+    return ok;
+  }
+  function sessShow() {
+    const p = sess.pending; $('sessBox').hidden = !p; if (!p) return;
+    let when = '';
+    try { if (p.savedAt) when = ' (guardado el ' + new Date(p.savedAt).toLocaleString('es-MX', {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'}) + ')'; } catch (e) { /* nada */ }
+    $('sessText').textContent = 'Encontré tu trabajo anterior en este Chrome: ' + p.imgs.length + ' ' + plural(p.imgs.length, 'imagen', 'imágenes') + ' y ' + p.auds.length + ' ' + plural(p.auds.length, 'audio', 'audios') + when + '. ¿Lo recupero? Si empiezas a cargar o crear otros archivos sin recuperarlo, lo guardado se descarta.';
+  }
+  async function sessInit() {
+    try {
+      const recs = await sessRun('readonly', (st) => st.getAll());
+      const imgs = recs.filter((r) => r && r.kind === 'img' && r.blob).sort((a, b) => a.pos - b.pos);
+      const auds = recs.filter((r) => r && r.kind === 'aud' && r.blob).sort((a, b) => a.pos - b.pos);
+      if ((imgs.length || auds.length) && !S.imgs.length && !S.auds.length) {
+        sess.pending = {imgs, auds, savedAt: Math.max.apply(null, imgs.concat(auds).map((r) => r.savedAt || 0))};
+        sessShow(); return; // no se guarda nada hasta que decidas
+      }
+      sess.sig = ''; sess.enabled = true; sessQueue(); // si ya cargaste algo mientras leía, también se guarda
+    } catch (e) {
+      log('Trabajo guardado: ' + errText(e)); sess.err = errText(e);
+      sessWarn('⚠ Este Chrome no me deja guardar tus archivos para recuperarlos (' + sess.err + '). Si la página se recarga, tendrás que cargarlos otra vez.');
+    }
+  }
+  function sessDiscardPending() {
+    sess.pending = null; sessShow(); sess.enabled = true; sess.sig = '';
+    sessRun('readwrite', (st) => { st.clear(); }).then(() => { sess.sig = ''; sessQueue(); }, (e) => log('Descartar trabajo: ' + errText(e)));
+  }
+  async function sessRecoverRun() {
+    const p = sess.pending; if (!p) return;
+    S.imgs.forEach(dropImage); S.imgs = []; stopOne(); S.auds = [];
+    let err = '';
+    for (const r of p.imgs) {
+      setStatus('stImg', 'Recuperando imagen ' + (S.imgs.length + 1) + ' de ' + p.imgs.length + '…');
+      try { S.imgs.push(await makeImage(new File([r.blob], r.name || 'imagen', {type: r.type || r.blob.type || ''}))); renderImages(true); }
+      catch (e) { err += ' ⚠ No pude recuperar la imagen ' + (r.pos + 1) + ' («' + r.name + '»): ' + errText(e) + ' Las que iban después subieron un lugar: agrégala otra vez y ponla en su lugar con «Lugar ' + (r.pos + 1) + '».'; log('Recuperar imagen ' + (r.pos + 1) + ' «' + r.name + '»: ' + errText(e)); }
+    }
+    for (const r of p.auds) {
+      setStatus('stAud', 'Recuperando audio ' + (S.auds.length + 1) + ' de ' + p.auds.length + '…');
+      try { S.auds.push(await makeAudio(r.blob, r.name || 'audio')); renderAudios(true); }
+      catch (e) { err += ' ⚠ No pude recuperar el audio ' + (r.pos + 1) + ' («' + r.name + '»): ' + errText(e) + ' Los que iban después subieron un lugar: agrégalo otra vez y ponlo en su lugar con «Lugar ' + (r.pos + 1) + '».'; log('Recuperar audio ' + (r.pos + 1) + ' «' + r.name + '»: ' + errText(e)); }
+    }
+    if (err && !S.imgs.length && !S.auds.length) { // no se pudo nada: el respaldo se queda como estaba para volver a intentar
+      afterChange({where: 'stImg', msg: 'No pude recuperar tu trabajo; lo guardado sigue intacto y puedes volver a tocar «Recuperar».', err}); return;
+    }
+    sess.pending = null; sess.enabled = true; sess.sig = ''; sessShow();
+    afterChange({where: 'stImg', msg: (err ? 'Recuperé solo ' : '✔ Recuperé ') + S.imgs.length + ' ' + plural(S.imgs.length, 'imagen', 'imágenes') + ' y ' + S.auds.length + ' ' + plural(S.auds.length, 'audio', 'audios') + (err ? '.' : ', en el mismo orden.'), err});
+  }
+  function sessRecover() { return withLoading('stImg', sessRecoverRun, true); }
+  async function sessDiscard() {
+    if (!sess.pending || S.loading) return;
+    sess.pending = null; sessShow(); sess.enabled = true; sess.sig = '';
+    try { await sessRun('readwrite', (st) => { st.clear(); }); setStatus('stImg', 'Descarté el trabajo guardado.', 'good'); }
+    catch (e) { log('Descartar trabajo: ' + errText(e)); setStatus('stImg', 'No pude borrar lo guardado: ' + errText(e), 'warn'); }
+    sess.sig = ''; sessQueue();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && sess.enabled) sessFlush(); });
+  window.addEventListener('pagehide', () => { if (sess.enabled) sessFlush(); });
+  (function sessTabs() { // dos pestañas con la misma app: lo guardado puede mezclarse
+    let bc = null; const me = Math.random().toString(36).slice(2);
+    try { bc = new BroadcastChannel('video_boxeo_session'); } catch (e) { return; }
+    const other = '⚠ Tienes esta app abierta en otra pestaña de Chrome. Lo que se guarda para recuperar puede mezclarse: trabaja en una sola y cierra la otra.';
+    bc.onmessage = (ev) => {
+      const d = ev && ev.data; if (!d || d.tab === me) return;
+      if (d.bye) { sess.tabsMsg = ''; sessWarnShow(); return; }
+      sess.tabsMsg = other; sessWarnShow();
+      if (d.hi) { try { bc.postMessage({tab: me, ack: 1}); } catch (e) { /* nada */ } }
+    };
+    window.addEventListener('pagehide', () => { try { bc.postMessage({tab: me, bye: 1}); } catch (e) { /* nada */ } });
+    try { bc.postMessage({tab: me, hi: 1}); } catch (e) { /* nada */ }
+  })();
+
+  $('sessYes').onclick = sessRecover;
+  $('sessNo').onclick = sessDiscard;
+
   // ---------- arranque ----------
-  restoreSettings(); readSettings(); syncZoomInputs(); afterChange();
+  restoreSettings(); readSettings(); syncZoomInputs(); afterChange(); sessInit();
   (function embedHint() {
     let emb = false;
     try { emb = ['about:', 'content:', 'file:'].includes(location.protocol) || window.self !== window.top; } catch (e) { emb = true; }
     if (emb) { setStatus('status1', 'Ojo: esta página está abierta dentro de otra app o desde un archivo. Ábrela desde su dirección de GitHub Pages en Chrome para que funcione completa.', 'warn'); log('Página incrustada o file:'); }
   })();
-  if (TEST) window.__VIDEO_TEST__ = {S, mk, mkGenerate, mkTexts, wavSpeed, wavParse, encLayout, analyzeImage, computeTimeline, zoomAt, imageAt, buildMp4, drawFrame, readSettings, readZip, problems};
+  if (TEST) window.__VIDEO_TEST__ = {S, mk, sess, sessFlush, sessInit, sessRun,  mkGenerate, mkTexts, wavSpeed, wavParse, encLayout, analyzeImage, computeTimeline, zoomAt, imageAt, buildMp4, drawFrame, readSettings, readZip, problems};
 })();
 </script>
 </body>
