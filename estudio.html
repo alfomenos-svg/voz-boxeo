@@ -129,6 +129,16 @@ input[type=number]{max-width:100%}
       <div class="field"><label for="mkVoice">Voz</label><select id="mkVoice"></select></div>
       <div class="field"><label for="mkSpeed">Velocidad</label><select id="mkSpeed"><option value="1">Normal (1.0)</option><option value="0.95">Un poco más lenta (0.95)</option><option value="0.9">Más lenta (0.90)</option><option value="0.85">Lenta (0.85)</option><option value="0.8">Muy lenta (0.80)</option></select></div>
     </div>
+    <details id="vtBox">
+      <summary>Probar voces (escucha antes de elegir)</summary>
+      <p class="note">Crea la misma frase con las tres voces, a velocidad normal, para que las compares con audífonos. Si tu velocidad actual no es la normal, también te hago la voz que tienes puesta a esa velocidad, para que oigas si el estirado es lo que la vuelve robótica. Cada voz se descarga una sola vez (la de Ald pesa unos 63 MB; las otras pueden pesar más): mejor con Wi-Fi. Estas pruebas no se mezclan con tus audios.</p>
+      <label for="vtText">Frase de prueba</label>
+      <textarea id="vtText" rows="3">Hola, soy tu entrenador. Hoy vamos a practicar el jab: guardia arriba, gira el puño y regresa rápido a tu posición.</textarea>
+      <div class="actions"><button id="vtGo">Probar las 3 voces</button><button id="vtCancel" class="secondary" disabled>Cancelar</button></div>
+      <div class="bar"><div id="vtBar"></div></div>
+      <div id="vtStatus" class="status" role="status" aria-live="polite"></div>
+      <div id="vtList" class="slots"></div>
+    </details>
     <label for="aText">Tus textos</label>
     <textarea id="aText" rows="9" placeholder="Pega aquí todos tus textos.&#10;&#10;Separa cada audio con una línea en blanco, o numéralos:&#10;1) Primer texto&#10;2) Segundo texto"></textarea>
     <div id="aInfo" class="note"></div>
@@ -161,7 +171,7 @@ input[type=number]{max-width:100%}
 <script>
 (() => {
   'use strict';
-  const VERSION = 'Estudio v2';
+  const VERSION = 'Estudio v3.1';
   const TEST = new URLSearchParams(location.search).get('test') === '1';
   const $ = (id) => document.getElementById(id);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -179,7 +189,7 @@ input[type=number]{max-width:100%}
   const S = {imgs: [], enc: {on: true, top: 12, bottom: 20, sides: 10, titleY: 17, same: true}, fit: 'contain', fmt: 'jpg', busy: false, cancel: false, diag: [], out: null, zipLimit: 100e6};
   // items: {text, full, key, blob, dur, err}   cache: Map key -> registro guardado en IndexedDB
   const A = {items: [], cache: new Map(), player: null, url: null, playing: -1, out: null, dbOk: true};
-  const mk = {voice: 'es_MX-ald-medium', speed: 0.9, busy: false, creating: false, cancel: false, cancelHook: null, good: null, mods: {}, cats: {}, engine: null, delay: 0, failAt: -1, failText: ''};
+  const mk = {voice: 'es_MX-ald-medium', speed: 0.9, busy: false, creating: false, testing: false, sid: 'mkStatus', failVoice: '', pend: null, cancelWait: 60000, settleWait: 120000, live: 0, maxLive: 0, cancel: false, cancelHook: null, good: null, mods: {}, cats: {}, engine: null, delay: 0, failAt: -1, failText: ''};
   const ord = {open: false, ids: [], picks: []};
   let uid = 0;
 
@@ -392,8 +402,8 @@ input[type=number]{max-width:100%}
     } catch (e) { return {blob, adjusted: false}; }
   }
     // motor de voz: se prueban 3 fuentes en orden (igual que la app de voz)
-  function mkTestWav(text) { // solo con ?test=1: tono cuya duración depende del texto
-    const sr = 22050, secs = Math.min(6, 0.4 + text.length * 0.01), n = Math.round(sr * secs), f = 200 + (text.length % 7) * 40;
+  function mkTestWav(text, voiceId) { // solo con ?test=1: tono cuya duración depende del texto
+    const sr = 22050, secs = Math.min(6, 0.4 + text.length * 0.01), n = Math.round(sr * secs), f = 200 + (text.length % 7) * 40 + (voiceId === 'es_MX-claude-high' ? 1000 : voiceId === 'es_ES-davefx-medium' ? 2000 : 0);
     const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = 0.3 * Math.sin(2 * Math.PI * f * i / sr);
     return wavEncode16(a, sr);
   }
@@ -417,16 +427,17 @@ input[type=number]{max-width:100%}
     if (es.length) { const known = Object.keys(MK_LABELS).filter((k) => es.indexOf(k) !== -1); mkVoiceOptions(known.concat(es.filter((k) => known.indexOf(k) === -1))); }
     return keys;
   }
-  async function mkCheckVoice(src, mod) {
+  async function mkCheckVoice(src, mod, voiceId) {
     const keys = await mkCatalog(src, mod);
-    if (!keys || keys.indexOf(mk.voice) !== -1) return;
-    throw new Error('la voz ' + mk.voice + ' no está en el catálogo de este motor. Voces en español: ' + (keys.filter((k) => /^es_/.test(k)).join(', ') || 'ninguna'));
+    const want = voiceId || mk.voice;
+    if (!keys || keys.indexOf(want) !== -1) return;
+    throw new Error('la voz ' + want + ' no está en el catálogo de este motor. Voces en español: ' + (keys.filter((k) => /^es_/.test(k)).join(', ') || 'ninguna'));
   }
   function mkProgress(p) {
     if (!mk.busy || mk.cancel) return;
     if (p && p.total > 0) {
       const pct = Math.min(100, Math.round(p.loaded * 100 / p.total)), file = String(p.url || '').split('?')[0].split('/').pop() || 'archivo';
-      setStatus('mkStatus', 'Descargando ' + file + ': ' + pct + '% (' + (p.loaded / 1048576).toFixed(1) + ' de ' + (p.total / 1048576).toFixed(1) + ' MB)…');
+      setStatus(mk.sid, 'Descargando ' + file + ': ' + pct + '% (' + (p.loaded / 1048576).toFixed(1) + ' de ' + (p.total / 1048576).toFixed(1) + ' MB)…');
     }
   }
   async function mkPredict(config, cb) {
@@ -434,9 +445,9 @@ input[type=number]{max-width:100%}
     const problems = [];
     for (const src of order) {
       try {
-        if (!mk.mods[src.label]) setStatus('mkStatus', 'Cargando el motor de voz (' + src.label + '). La primera vez también se descarga la voz (63 MB) y archivos de pronunciación…');
+        if (!mk.mods[src.label]) setStatus(mk.sid, 'Cargando el motor de voz (' + src.label + '). La primera vez también se descarga la voz (63 MB) y archivos de pronunciación…');
         const mod = await mkImport(src);
-        await mkCheckVoice(src, mod);
+        await mkCheckVoice(src, mod, config.voiceId);
         const blob = await mod.predict(config, cb);
         mk.good = src.label; return blob;
       } catch (e) {
@@ -450,7 +461,7 @@ input[type=number]{max-width:100%}
   function mkEngine() {
     if (mk.engine) return mk.engine;
     mk.engine = TEST
-      ? {predict: async ({text}) => { await sleep(mk.delay || 25); if (mk.failAt >= 0 && text === mk.failText) throw new Error('fallo simulado'); return mkTestWav(text); }}
+      ? {predict: async ({text, voiceId}) => { mk.live = (mk.live || 0) + 1; mk.maxLive = Math.max(mk.maxLive || 0, mk.live); try { await sleep(mk.delay || 25); if (mk.failVoice && voiceId === mk.failVoice) throw new Error('fallo simulado de voz'); if (mk.failAt >= 0 && text === mk.failText) throw new Error('fallo simulado'); return mkTestWav(text, voiceId); } finally { mk.live--; } }}
       : {predict: mkPredict};
     return mk.engine;
   }
@@ -477,13 +488,13 @@ input[type=number]{max-width:100%}
   function isOdd(w, h) { return Math.abs(w / h - 9 / 16) > 0.02; }
 
   // ---------- candado: una sola tarea pesada a la vez ----------
-  const LOCK_IDS = ['pickImgs', 'ordImgs', 'revImgs', 'clearImgs', 'dlImgZip', 'dlImgOne', 'shImgs', 'encOn', 'encTop', 'encBottom', 'encSides', 'encTitleY', 'encSame', 'fit', 'fmt', 'mkVoice', 'mkSpeed', 'aGo', 'aClear', 'aWipe', 'dlAudZip', 'dlAudOne', 'shAud'];
+  const LOCK_IDS = ['pickImgs', 'ordImgs', 'revImgs', 'clearImgs', 'dlImgZip', 'dlImgOne', 'shImgs', 'encOn', 'encTop', 'encBottom', 'encSides', 'encTitleY', 'encSame', 'fit', 'fmt', 'mkVoice', 'mkSpeed', 'vtGo', 'aGo', 'aClear', 'aWipe', 'dlAudZip', 'dlAudOne', 'shAud'];
   function applyLocks() {
     const b = locked();
     LOCK_IDS.forEach((id) => { const e = $(id); if (e) e.disabled = b; });
     $('aText').readOnly = b;
-    $('imgCancel').disabled = !S.busy; $('mkCancel').disabled = !mk.creating;
-    renderImages(true); renderAudios(true);
+    $('imgCancel').disabled = !S.busy; $('mkCancel').disabled = !mk.creating || mk.testing; $('vtCancel').disabled = !(mk.creating && mk.testing); $('vtText').readOnly = b;
+    renderImages(true); renderAudios(true); renderVoiceTests();
   }
   function setBusy(b) { S.busy = b; if (b) { ordShut(); wakeOn(); } else wakeOff(); applyLocks(); }
   function setMkBusy(b) { mk.busy = b; if (b) { ordShut(); wakeOn(); } else wakeOff(); applyLocks(); }
@@ -779,8 +790,11 @@ input[type=number]{max-width:100%}
       if (!('indexedDB' in window)) { rej(new Error('Este navegador no tiene almacenamiento local.')); return; }
       const r = indexedDB.open(ADB_NAME, 1);
       r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(ADB_STORE)) r.result.createObjectStore(ADB_STORE, {keyPath: 'key'}); };
-      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error || new Error('No pude abrir el almacenamiento.')); r.onblocked = () => rej(new Error('almacenamiento bloqueado'));
-      setTimeout(() => rej(new Error('el almacenamiento tardó demasiado')), 8000);
+      let dead = false, timer = null;
+      const fail = (e) => { if (dead) return; dead = true; clearTimeout(timer); rej(e); };
+      timer = setTimeout(() => fail(new Error('el almacenamiento tardó demasiado')), 8000);
+      r.onsuccess = () => { clearTimeout(timer); if (dead) { try { r.result.close(); } catch (e) { /* nada */ } return; } dead = true; res(r.result); };
+      r.onerror = () => fail(r.error || new Error('No pude abrir el almacenamiento.')); r.onblocked = () => fail(new Error('almacenamiento bloqueado'));
     });
   }
   async function adbRun(mode, fn) {
@@ -823,6 +837,7 @@ input[type=number]{max-width:100%}
   function playItem(i) {
     const it = A.items[i]; if (!it || !it.blob) return;
     if (A.playing === i) { stopPlayer(); renderAudios(true); return; }
+    if (vt.playing >= 0) { vtStop(); renderVoiceTests(); }
     stopPlayer();
     const url = URL.createObjectURL(it.blob), a = new Audio(url); A.player = a; A.url = url; A.playing = i;
     a.onended = () => { stopPlayer(); renderAudios(true); };
@@ -852,6 +867,16 @@ input[type=number]{max-width:100%}
     updateShare();
   }
   function audName(i, n, it) { return 'audio_' + String(i + 1).padStart(padLen(n), '0') + '_' + slug(it.text) + '.wav'; }
+  function mkTrack(pend) { // recuerda la voz en curso: tras cancelar puede seguir trabajando un rato
+    const t = Promise.resolve(pend).then(() => {}, () => {}); mk.pend = t;
+    t.then(() => { if (mk.pend === t) mk.pend = null; });
+  }
+  async function mkSettle(sid) { // si una voz quedó a medias tras cancelar, no empiezo otra encima (podrían pisarse al guardar la voz)
+    if (!mk.pend) return;
+    setStatus(sid, 'Espero a que termine la voz que quedó a medias (puede tardar hasta 2 minutos)…', 'warn');
+    await Promise.race([mk.pend, sleep(mk.settleWait)]);
+    if (mk.pend) throw new Error('La voz anterior sigue trabajando todavía. Espera un minuto y vuelve a tocar el botón.');
+  }
   async function createAudios(onlyIdx) {
     if (locked()) return;
     rebuildItems();
@@ -864,6 +889,7 @@ input[type=number]{max-width:100%}
     const CANCELED = {}; const cancelP = new Promise((res) => { mk.cancelHook = () => res(CANCELED); });
     try {
       if (onlyIdx !== undefined) { const it = items[onlyIdx]; A.cache.delete(it.key); it.blob = null; it.dur = 0; try { await adbDel([it.key]); } catch (e) { log('Rehacer: ' + errText(e)); } }
+      await mkSettle('mkStatus');
       const tts = mkEngine();
       for (const i of todo) {
         if (mk.cancel) break;
@@ -871,11 +897,11 @@ input[type=number]{max-width:100%}
         setStatus('mkStatus', 'Creando el audio ' + (i + 1) + ' de ' + items.length + ' (faltan ' + (todo.length - done) + '; la pantalla puede ir lenta, es normal)…' + (lastSecs ? ' El anterior tardó ' + lastSecs + ' s.' : ''));
         const t0 = performance.now();
         let blob, pend;
-        try { pend = tts.predict({text: it.text, voiceId: voice}, mkProgress); blob = await Promise.race([pend, cancelP]); }
+        try { pend = tts.predict({text: it.text, voiceId: voice}, mkProgress); mkTrack(pend); blob = await Promise.race([pend, cancelP]); }
         catch (e) { it.err = 'No pude crear este audio.'; failed = true; throw new Error('El audio ' + (i + 1) + ' («' + it.text.slice(0, 40) + (it.text.length > 40 ? '…' : '') + '») falló: ' + mkReadable(e)); }
         if (blob === CANCELED) { // el motor no se puede detener a media frase: espero a que termine ese audio (máx. 60 s) para no mezclar dos creaciones, y si salió bien lo conservo
           setStatus('mkStatus', 'Cancelando: termino el audio que ya empezó (puede tardar unos segundos)…', 'warn');
-          blob = await Promise.race([pend.then((b) => b, () => null), sleep(60000).then(() => null)]);
+          blob = await Promise.race([pend.then((b) => b, () => null), sleep(mk.cancelWait).then(() => null)]);
           if (!(blob instanceof Blob) || blob.size === 0) break;
         }
         lastSecs = Math.round((performance.now() - t0) / 1000);
@@ -901,6 +927,93 @@ input[type=number]{max-width:100%}
       setStatus('mkStatus', '⚠ ' + (failed ? 'Me detuve. ' : 'No pude crear los audios: ') + (e && e.message ? e.message : mkReadable(e)) + (saveFailed ? ' Algunos audios ya hechos no se pudieron guardar en este Chrome: descárgalos antes de cerrar la página.' : ' Lo que ya hice se queda guardado.') + ' Abajo, en «Detalle técnico», puedes copiar el diagnóstico.', 'error');
     } finally { mk.cancelHook = null; mk.creating = false; setMkBusy(false); renderAudios(); updateAudInfo(); }
   }
+  // ---------- probar voces: la misma frase con cada voz, aparte de tus audios ----------
+  const VT_VOICES = ['es_MX-ald-medium', 'es_MX-claude-high', 'es_ES-davefx-medium'];
+  const vt = {items: [], playing: -1, player: null, url: null};
+  function vtSpeedText(sp) { return sp === 1 ? 'velocidad normal' : 'velocidad ' + sp.toFixed(2) + ' (la que tienes puesta)'; }
+  function vtStop() {
+    if (vt.player) { try { vt.player.pause(); } catch (e) { /* nada */ } vt.player.onended = null; }
+    if (vt.url) { try { URL.revokeObjectURL(vt.url); } catch (e) { /* nada */ } }
+    vt.player = null; vt.url = null; vt.playing = -1;
+  }
+  function vtPlay(i) {
+    const it = vt.items[i]; if (!it || !it.blob) return;
+    if (vt.playing === i) { vtStop(); renderVoiceTests(); return; }
+    vtStop(); stopPlayer(); renderAudios(true);
+    const url = URL.createObjectURL(it.blob), a = new Audio(url); vt.player = a; vt.url = url; vt.playing = i;
+    a.onended = () => { vtStop(); renderVoiceTests(); };
+    a.play().catch((e) => { log('Escuchar prueba: ' + errText(e)); vtStop(); renderVoiceTests(); setStatus('vtStatus', 'No pude reproducir la prueba: ' + errText(e), 'error'); });
+    renderVoiceTests();
+  }
+  function vtUse(i) { // deja puesta esa voz y esa velocidad para crear tus audios
+    if (locked()) return;
+    const it = vt.items[i]; if (!it || !it.blob) return;
+    mk.voice = it.voice; mk.speed = it.speed; saveVoice();
+    const sel = $('mkVoice'); if (!Array.from(sel.options).some((o) => o.value === mk.voice)) mkVoiceOptions(Array.from(sel.options).map((o) => o.value).concat([mk.voice]));
+    sel.value = mk.voice; $('mkSpeed').value = String(mk.speed);
+    log('Voz elegida con «Probar voces»: ' + mk.voice + ' · velocidad ' + mk.speed);
+    rebuildItems();
+    setStatus('vtStatus', '✔ Listo: tus audios se crearán con ' + (MK_LABELS[mk.voice] || mk.voice) + ' a ' + (mk.speed === 1 ? 'velocidad normal' : 'velocidad ' + mk.speed.toFixed(2)) + '. Si ya tenías audios hechos con otra voz, toca «Crear los audios» para rehacerlos.', 'good');
+  }
+  function renderVoiceTests() {
+    const box = $('vtList'); box.textContent = '';
+    vt.items.forEach((it, i) => {
+      const card = el('div', 'slot'), info = el('div', 'slotinfo');
+      info.appendChild(el('strong', '', (MK_LABELS[it.voice] || it.voice) + ' · ' + vtSpeedText(it.speed)));
+      if (it.err) info.appendChild(el('div', 'meta miss', '⚠ No pude crear esta voz: ' + it.err.slice(0, 220)));
+      else {
+        info.appendChild(el('div', 'meta', 'Dura ' + fmtDur(it.dur)));
+        const row = el('div', 'actions');
+        const pb = el('button', 'secondary', vt.playing === i ? '■ Detener' : '▶ Escuchar'); pb.type = 'button'; pb.disabled = false;
+        pb.setAttribute('aria-label', 'Escuchar ' + (MK_LABELS[it.voice] || it.voice) + ', ' + vtSpeedText(it.speed)); pb.onclick = () => vtPlay(i);
+        const ub = el('button', '', 'Usar esta voz'); ub.type = 'button'; ub.disabled = locked(); ub.onclick = () => vtUse(i);
+        row.append(pb, ub); info.appendChild(row);
+      }
+      card.appendChild(info); box.appendChild(card);
+    });
+  }
+  async function testVoices() {
+    if (locked()) return;
+    const text = $('vtText').value.replace(/\s+/g, ' ').trim();
+    if (!text) { setStatus('vtStatus', 'Escribe una frase de prueba.', 'error'); $('vtText').focus(); return; }
+    if (text.length > 300) { setStatus('vtStatus', 'La frase es muy larga para una prueba (máximo 300 letras). Usa una o dos frases.', 'error'); return; }
+    vtStop(); stopPlayer(); vt.items = []; renderVoiceTests(); renderAudios(true);
+    const curVoice = mk.voice, curSpeed = mk.speed; let okVoices = 0, badVoices = 0;
+    mk.cancel = false; mk.creating = true; mk.testing = true; mk.sid = 'vtStatus'; setMkBusy(true); setProgress('vtBar', 0);
+    const CANCELED = {}; const cancelP = new Promise((res) => { mk.cancelHook = () => res(CANCELED); });
+    try {
+      await mkSettle('vtStatus');
+      const tts = mkEngine();
+      for (let k = 0; k < VT_VOICES.length; k++) {
+        if (mk.cancel) break;
+        const voice = VT_VOICES[k];
+        setStatus('vtStatus', 'Probando ' + (MK_LABELS[voice] || voice) + ' (' + (k + 1) + ' de ' + VT_VOICES.length + '). La primera vez se descarga la voz: puede tardar y la pantalla puede ir lenta.');
+        let blob, pend;
+        try { pend = tts.predict({text, voiceId: voice}, mkProgress); mkTrack(pend); blob = await Promise.race([pend, cancelP]); }
+        catch (e) { log('Probar voz ' + voice + ': ' + errText(e)); badVoices++; vt.items.push({voice, speed: 1, err: mkReadable(e)}); renderVoiceTests(); setProgress('vtBar', (k + 1) / VT_VOICES.length); continue; }
+        if (blob === CANCELED) {
+          setStatus('vtStatus', 'Cancelando: termino la voz que ya empezó (puede tardar unos segundos)…', 'warn');
+          blob = await Promise.race([pend.then((b) => b, () => null), sleep(mk.cancelWait).then(() => null)]);
+          if (!(blob instanceof Blob) || blob.size === 0) break;
+        }
+        if (!(blob instanceof Blob) || blob.size === 0) { badVoices++; vt.items.push({voice, speed: 1, err: 'el motor devolvió un audio vacío.'}); renderVoiceTests(); continue; }
+        const dur = await wavDur(blob);
+        vt.items.push({voice, speed: 1, blob, dur, err: ''}); okVoices++;
+        if (voice === curVoice && curSpeed !== 1) { // la misma voz estirada a tu velocidad actual: para oír si el estirado es el problema
+          const adj = await wavSpeed(blob, curSpeed);
+          if (adj.adjusted) vt.items.push({voice, speed: curSpeed, blob: adj.blob, dur: await wavDur(adj.blob), err: ''});
+        }
+        setProgress('vtBar', (k + 1) / VT_VOICES.length); renderVoiceTests(); await sleep(0);
+      }
+      if (mk.cancel) setStatus('vtStatus', 'Cancelado. Alcancé a crear ' + okVoices + ' de ' + VT_VOICES.length + ' voces; las de abajo sí puedes escucharlas.', 'warn');
+      else if (!okVoices) setStatus('vtStatus', '⚠ No pude crear ninguna voz. Revisa tu internet (mejor con Wi-Fi) y vuelve a intentar. Abajo, en «Detalle técnico», puedes copiar el diagnóstico.', 'error');
+      else if (badVoices) setStatus('vtStatus', '⚠ ' + badVoices + ' de ' + VT_VOICES.length + ' voces no se pudieron crear (se ve abajo cuál). Las demás sí están listas para escuchar.', 'warn');
+      else setStatus('vtStatus', '✔ Listas. Escucha cada una con audífonos y toca «Usar esta voz» en la que te guste.', 'good');
+    } catch (e) {
+      log('Probar voces: ' + errText(e));
+      setStatus('vtStatus', '⚠ No pude probar las voces: ' + mkReadable(e) + ' Abajo, en «Detalle técnico», puedes copiar el diagnóstico.', 'error');
+    } finally { mk.cancelHook = null; mk.creating = false; mk.testing = false; mk.sid = 'mkStatus'; setMkBusy(false); renderVoiceTests(); }
+  }
   async function exportAudios(mode) {
     const items = A.items.filter((it) => it.blob);
     if (!items.length) { setStatus('mkStatus', 'Primero crea tus audios.', 'warn'); return; }
@@ -922,6 +1035,7 @@ input[type=number]{max-width:100%}
   function diagText() {
     const L = [];
     L.push(VERSION + ' · ' + new Date().toISOString());
+    L.push('Pruebas de voz: ' + (vt.items.length ? vt.items.map((x) => x.voice + '@' + x.speed + (x.err ? ' ERROR' : ' ' + x.dur.toFixed(1) + 's')).join(', ') : 'ninguna'));
     L.push('Navegador: ' + navigator.userAgent);
     L.push('Pantalla: ' + screen.width + '×' + screen.height + ' · ventana ' + innerWidth + '×' + innerHeight + ' · segura: ' + window.isSecureContext);
     L.push('createImageBitmap: ' + typeof createImageBitmap + ' · IndexedDB: ' + ('indexedDB' in window) + ' · compartir archivos: ' + canShareFiles());
@@ -957,7 +1071,9 @@ input[type=number]{max-width:100%}
   $('mkVoice').addEventListener('change', () => { mk.voice = $('mkVoice').value; saveVoice(); rebuildItems(); });
   $('mkSpeed').addEventListener('change', () => { mk.speed = parseFloat($('mkSpeed').value) || 1; saveVoice(); rebuildItems(); });
   $('aGo').onclick = () => createAudios();
-  $('mkCancel').onclick = () => { if (!mk.creating) return; mk.cancel = true; if (mk.cancelHook) mk.cancelHook(); setStatus('mkStatus', 'Cancelando…', 'warn'); };
+  $('vtGo').onclick = () => testVoices();
+  $('vtCancel').onclick = () => { if (!(mk.creating && mk.testing)) return; mk.cancel = true; if (mk.cancelHook) mk.cancelHook(); setStatus('vtStatus', 'Cancelando…', 'warn'); };
+  $('mkCancel').onclick = () => { if (!mk.creating || mk.testing) return; mk.cancel = true; if (mk.cancelHook) mk.cancelHook(); setStatus('mkStatus', 'Cancelando…', 'warn'); };
   $('aClear').onclick = () => { if (locked()) return; if ($('aText').value.trim() && !confirm('¿Borrar todos los textos? Los audios ya hechos no se borran.')) return; $('aText').value = ''; try { localStorage.removeItem(TEXT_KEY); } catch (e) { /* nada */ } rebuildItems(); };
   $('aWipe').onclick = async () => {
     if (locked()) return;
@@ -983,7 +1099,7 @@ input[type=number]{max-width:100%}
     $('foot').textContent = VERSION + '. Todo se procesa en este navegador. La voz para crear audios se descarga de internet la primera vez (Hugging Face y un CDN) y se genera en tu cel. Tus audios hechos y tus textos se guardan en este Chrome; las imágenes no se guardan: si recargas, vuelve a agregarlas (tus originales no se tocan).';
     renderImages(); await loadCache(); rebuildItems(); applyLocks();
   }
-  if (TEST) window.__ESTUDIO_TEST__ = {S, A, mk, ord, hash, mkSplit, zipBlobs, crc32, renderFinal, ordOpen, ordPick, createAudios, rebuildItems, exportImages, exportAudios, diagText, mkEngine, mkTestWav, wavParse};
+  if (TEST) window.__ESTUDIO_TEST__ = {vt, testVoices, vtUse, S, A, mk, ord, hash, mkSplit, zipBlobs, crc32, renderFinal, ordOpen, ordPick, createAudios, rebuildItems, exportImages, exportAudios, diagText, mkEngine, mkTestWav, wavParse};
   init();
 })();
 </script>
