@@ -160,6 +160,19 @@ input[type=number]{max-width:100%}
     <p class="note">Los audios que ya hiciste se quedan guardados en este Chrome: si se cierra la página o tocas «Cancelar», al volver a tocar «Crear los audios» solo hace los que faltan. Si cambias la voz o la velocidad, se hacen otra vez. Mejor textos cortos (una o dos frases por audio): los muy largos tardan más y gastan más memoria.</p>
   </section>
 
+  <section class="panel" id="secSend">
+    <h2>3. Mandar a Animar</h2>
+    <p class="note">Manda tus 7 imágenes ya ajustadas y tus 7 audios directo a Animar, sin bajar ni subir archivos. Animar se abre en esta misma pestaña con los pares listos. Hace falta tener arriba las 7 imágenes (en orden) y los 7 audios ya creados.</p>
+    <div class="actions">
+      <button id="sendGo">Enviar a Animar</button>
+      <button id="sendCancel" class="secondary" disabled>Cancelar</button>
+    </div>
+    <div class="bar"><div id="sendBar"></div></div>
+    <div id="sendStatus" class="status" role="status" aria-live="polite"></div>
+    <p class="note" id="sendLinkWrap" hidden>Si Animar no se abre solo: <a id="sendLink" href="animar.html?desde=estudio">abrir Animar</a>.</p>
+    <p class="note">Lo enviado se guarda dentro de Chrome (unos pocos MB, no en tu Galería) hasta que mandes otro o lo borres en Animar con «Borrar lo enviado». Los botones de bajar siguen arriba por si prefieres archivos.</p>
+  </section>
+
   <details class="panel">
     <summary>Detalle técnico</summary>
     <p class="note">Si algo falla, toca «Copiar diagnóstico» y pégamelo.</p>
@@ -171,7 +184,7 @@ input[type=number]{max-width:100%}
 <script>
 (() => {
   'use strict';
-  const VERSION = 'Estudio v3.1';
+  const VERSION = 'Estudio v3.2';
   const TEST = new URLSearchParams(location.search).get('test') === '1';
   const $ = (id) => document.getElementById(id);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -186,7 +199,7 @@ input[type=number]{max-width:100%}
   ];
 
   // imgs: {id, file, name, ow, oh, thumb, status, cls, isNew}
-  const S = {imgs: [], enc: {on: true, top: 12, bottom: 20, sides: 10, titleY: 17, same: true}, fit: 'contain', fmt: 'jpg', busy: false, cancel: false, diag: [], out: null, zipLimit: 100e6};
+  const S = {imgs: [], enc: {on: true, top: 12, bottom: 20, sides: 10, titleY: 17, same: true}, fit: 'contain', fmt: 'jpg', busy: false, cancel: false, sending: false, lastNav: '', diag: [], out: null, zipLimit: 100e6};
   // items: {text, full, key, blob, dur, err}   cache: Map key -> registro guardado en IndexedDB
   const A = {items: [], cache: new Map(), player: null, url: null, playing: -1, out: null, dbOk: true};
   const mk = {voice: 'es_MX-ald-medium', speed: 0.9, busy: false, creating: false, testing: false, sid: 'mkStatus', failVoice: '', pend: null, cancelWait: 60000, settleWait: 120000, live: 0, maxLive: 0, cancel: false, cancelHook: null, good: null, mods: {}, cats: {}, engine: null, delay: 0, failAt: -1, failText: ''};
@@ -488,12 +501,12 @@ input[type=number]{max-width:100%}
   function isOdd(w, h) { return Math.abs(w / h - 9 / 16) > 0.02; }
 
   // ---------- candado: una sola tarea pesada a la vez ----------
-  const LOCK_IDS = ['pickImgs', 'ordImgs', 'revImgs', 'clearImgs', 'dlImgZip', 'dlImgOne', 'shImgs', 'encOn', 'encTop', 'encBottom', 'encSides', 'encTitleY', 'encSame', 'fit', 'fmt', 'mkVoice', 'mkSpeed', 'vtGo', 'aGo', 'aClear', 'aWipe', 'dlAudZip', 'dlAudOne', 'shAud'];
+  const LOCK_IDS = ['pickImgs', 'ordImgs', 'revImgs', 'clearImgs', 'dlImgZip', 'dlImgOne', 'shImgs', 'encOn', 'encTop', 'encBottom', 'encSides', 'encTitleY', 'encSame', 'fit', 'fmt', 'mkVoice', 'mkSpeed', 'vtGo', 'aGo', 'sendGo', 'aClear', 'aWipe', 'dlAudZip', 'dlAudOne', 'shAud'];
   function applyLocks() {
     const b = locked();
     LOCK_IDS.forEach((id) => { const e = $(id); if (e) e.disabled = b; });
     $('aText').readOnly = b;
-    $('imgCancel').disabled = !S.busy; $('mkCancel').disabled = !mk.creating || mk.testing; $('vtCancel').disabled = !(mk.creating && mk.testing); $('vtText').readOnly = b;
+    $('imgCancel').disabled = !S.busy || S.sending; $('sendCancel').disabled = !S.sending; $('mkCancel').disabled = !mk.creating || mk.testing; $('vtCancel').disabled = !(mk.creating && mk.testing); $('vtText').readOnly = b;
     renderImages(true); renderAudios(true); renderVoiceTests();
   }
   function setBusy(b) { S.busy = b; if (b) { ordShut(); wakeOn(); } else wakeOff(); applyLocks(); }
@@ -1031,6 +1044,85 @@ input[type=number]{max-width:100%}
     updateShare();
   }
 
+  // ---------- mandar a Animar (las dos páginas comparten el almacenamiento de este sitio) ----------
+  const ENV_DB = 'animar_envio_v1', ENV_STORE = 'envio', SEND_COUNT = 7;
+  function envOpen() {
+    return new Promise((res, rej) => {
+      if (!('indexedDB' in window)) { rej(new Error('Este navegador no tiene almacenamiento local.')); return; }
+      let dead = false, timer = null;
+      const fail = (e) => { if (dead) return; dead = true; clearTimeout(timer); rej(e); };
+      let r;
+      try { r = indexedDB.open(ENV_DB, 1); } catch (e) { rej(e); return; }
+      timer = setTimeout(() => fail(new Error('el almacenamiento tardó demasiado')), 8000);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(ENV_STORE)) r.result.createObjectStore(ENV_STORE, {keyPath: 'key'}); };
+      r.onsuccess = () => { clearTimeout(timer); if (dead) { try { r.result.close(); } catch (e) { /* nada */ } return; } dead = true; res(r.result); };
+      r.onerror = () => fail(r.error || new Error('No pude abrir el almacenamiento.'));
+      r.onblocked = () => fail(new Error('almacenamiento bloqueado'));
+    });
+  }
+  async function envWrite(recs) {
+    const db = await envOpen();
+    try {
+      await new Promise((res, rej) => {
+        const tx = db.transaction(ENV_STORE, 'readwrite');
+        recs.forEach((r) => tx.objectStore(ENV_STORE).put(r));
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error || new Error('No pude guardar lo enviado.'));
+        tx.onabort = () => rej(tx.error || new Error('No pude guardar lo enviado (se canceló).'));
+      });
+    } finally { try { db.close(); } catch (e) { /* nada */ } }
+  }
+  async function envRead(key) {
+    const db = await envOpen();
+    try {
+      return await new Promise((res, rej) => {
+        const q = db.transaction(ENV_STORE, 'readonly').objectStore(ENV_STORE).get(key);
+        q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error || new Error('No pude leer lo enviado.'));
+      });
+    } finally { try { db.close(); } catch (e) { /* nada */ } }
+  }
+  function goTo(url) { if (TEST) { S.lastNav = url; return; } location.href = url; }
+  async function sendToAnimar() {
+    if (locked()) return;
+    $('sendLinkWrap').hidden = true;
+    const n = S.imgs.length, items = A.items, made = items.filter((it) => it.blob).length;
+    if (n !== SEND_COUNT) { setStatus('sendStatus', 'Necesito exactamente 7 imágenes arriba, en orden, y tienes ' + n + '.', 'warn'); return; }
+    if (items.length !== SEND_COUNT) { setStatus('sendStatus', 'Necesito exactamente 7 textos en «2. Audios» y tienes ' + items.length + '.', 'warn'); return; }
+    if (made !== SEND_COUNT) { setStatus('sendStatus', 'Faltan ' + (SEND_COUNT - made) + ' audios por crear. Toca «Crear los audios» arriba y luego vuelve a enviar.', 'warn'); return; }
+    S.cancel = false; S.sending = true; setBusy(true);
+    let sent = false;
+    try {
+      const imgs = [];
+      for (let i = 0; i < SEND_COUNT; i++) {
+        if (S.cancel) { setStatus('sendStatus', 'Cancelado. No mandé nada.', 'warn'); return; }
+        setStatus('sendStatus', 'Preparando la imagen ' + (i + 1) + ' de ' + SEND_COUNT + '…'); setProgress('sendBar', i / (SEND_COUNT + 1));
+        const r = await renderFinal(S.imgs[i].file, ENC_W, ENC_H);
+        const blob = await canvasBlob(r.canvas, 'jpg'); r.canvas.width = 0; r.canvas.height = 0;
+        imgs.push({name: 'imagen_' + String(i + 1).padStart(2, '0') + '.jpg', type: 'image/jpeg', blob});
+        await sleep(0);
+      }
+      if (S.cancel) { setStatus('sendStatus', 'Cancelado. No mandé nada.', 'warn'); return; }
+      const auds = items.map((it, i) => ({name: 'audio_' + String(i + 1).padStart(2, '0') + '.wav', type: it.blob.type || 'audio/wav', blob: it.blob}));
+      const bytes = imgs.concat(auds).reduce((s, x) => s + x.blob.size, 0), time = Date.now();
+      setStatus('sendStatus', 'Guardando para Animar…'); setProgress('sendBar', SEND_COUNT / (SEND_COUNT + 1));
+      await envWrite([{key: 'actual', time, imgs, auds}, {key: 'meta', time, from: VERSION, nImgs: imgs.length, nAuds: auds.length, bytes}]);
+      const back = await envRead('actual');
+      const same = back && back.time === time && back.imgs && back.auds && back.imgs.length === imgs.length && back.auds.length === auds.length
+        && imgs.every((x, i) => back.imgs[i].blob.size === x.blob.size && back.imgs[i].name === x.name) && auds.every((x, i) => back.auds[i].blob.size === x.blob.size && back.auds[i].name === x.name);
+      if (!same) throw new Error('lo guardado no coincide con lo que mandé');
+      sent = true;
+      const mb = (bytes / 1048576).toFixed(1);
+      log('Mandé a Animar: ' + imgs.length + ' imágenes y ' + auds.length + ' audios (' + mb + ' MB).');
+      setStatus('sendStatus', '✔ Mandé 7 imágenes y 7 audios (' + mb + ' MB) y lo comprobé. Abriendo Animar…', 'good');
+      $('sendLinkWrap').hidden = false;
+    } catch (e) {
+      log('Mandar a Animar: ' + errText(e));
+      const quota = e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message || '')));
+      setStatus('sendStatus', '⚠ No pude mandarlo: ' + (quota ? 'no cupo en el almacenamiento de Chrome.' : errText(e) + '.') + ' Usa los botones de bajar (arriba) y súbelos en Animar.', 'error');
+    } finally { S.sending = false; setBusy(false); setProgress('sendBar', 0); }
+    if (sent) setTimeout(() => goTo('animar.html?desde=estudio'), 400);
+  }
+
   // ---------- diagnóstico ----------
   function diagText() {
     const L = [];
@@ -1071,6 +1163,8 @@ input[type=number]{max-width:100%}
   $('mkVoice').addEventListener('change', () => { mk.voice = $('mkVoice').value; saveVoice(); rebuildItems(); });
   $('mkSpeed').addEventListener('change', () => { mk.speed = parseFloat($('mkSpeed').value) || 1; saveVoice(); rebuildItems(); });
   $('aGo').onclick = () => createAudios();
+  $('sendGo').onclick = () => sendToAnimar();
+  $('sendCancel').onclick = () => { if (S.sending) S.cancel = true; };
   $('vtGo').onclick = () => testVoices();
   $('vtCancel').onclick = () => { if (!(mk.creating && mk.testing)) return; mk.cancel = true; if (mk.cancelHook) mk.cancelHook(); setStatus('vtStatus', 'Cancelando…', 'warn'); };
   $('mkCancel').onclick = () => { if (!mk.creating || mk.testing) return; mk.cancel = true; if (mk.cancelHook) mk.cancelHook(); setStatus('mkStatus', 'Cancelando…', 'warn'); };
@@ -1099,7 +1193,7 @@ input[type=number]{max-width:100%}
     $('foot').textContent = VERSION + '. Todo se procesa en este navegador. La voz para crear audios se descarga de internet la primera vez (Hugging Face y un CDN) y se genera en tu cel. Tus audios hechos y tus textos se guardan en este Chrome; las imágenes no se guardan: si recargas, vuelve a agregarlas (tus originales no se tocan).';
     renderImages(); await loadCache(); rebuildItems(); applyLocks();
   }
-  if (TEST) window.__ESTUDIO_TEST__ = {vt, testVoices, vtUse, S, A, mk, ord, hash, mkSplit, zipBlobs, crc32, renderFinal, ordOpen, ordPick, createAudios, rebuildItems, exportImages, exportAudios, diagText, mkEngine, mkTestWav, wavParse};
+  if (TEST) window.__ESTUDIO_TEST__ = {sendToAnimar, envRead, vt, testVoices, vtUse, S, A, mk, ord, hash, mkSplit, zipBlobs, crc32, renderFinal, ordOpen, ordPick, createAudios, rebuildItems, exportImages, exportAudios, diagText, mkEngine, mkTestWav, wavParse};
   init();
 })();
 </script>
