@@ -65,6 +65,7 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
 .bigstatus{font-weight:650}
 .envbox{border:1px solid var(--line);background:#15212b;border-radius:10px;padding:10px;margin:0 0 12px}
 .envbox p{margin:0 0 8px}
+summary{padding:13px 0}
 </style>
 </head>
 <body>
@@ -159,12 +160,27 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
       <textarea id="diagBox" readonly aria-label="Diagnóstico"></textarea>
     </details>
   </section>
-  <footer>Animar v1.1. Todo se procesa en este navegador; no se sube nada. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y los audios cargados viven solo en la memoria de esta página: si Chrome la recarga, vuelve a cargarlos.</footer>
+  <section class="panel" id="secCover" hidden>
+    <h2>5. Portada (miniatura)</h2>
+    <p class="note">La portada es la imagen que se ve en la cuadrícula de tu canal. Elige cuál de las 7 quieres (la 1, el gancho, es la que dice la promesa del video) y bájala para ponerla en cada red. Sale sin zoom, de 1080×1920, con el mismo encuadre del video.</p>
+    <div class="field"><label for="covSel">Imagen para la portada</label><select id="covSel"></select></div>
+    <canvas id="covPrev" width="135" height="240" aria-label="Vista previa de la portada" style="display:block;width:135px;height:240px;border:1px solid var(--line);border-radius:8px;margin:0 0 10px;background:#000"></canvas>
+    <div class="actions"><button id="covDl">Descargar portada</button><button id="covShare" class="secondary" hidden>Compartir…</button></div>
+    <div id="covStatus" class="status" role="status" aria-live="polite"></div>
+    <details>
+      <summary>Cómo ponerla en cada red</summary>
+      <p class="note"><b>TikTok:</b> al subir el video, toca «Editar portada» y luego «Subir» para elegir la imagen. Una guía de terceros dice que después de publicar ya no se puede cambiar.</p>
+      <p class="note"><b>Instagram:</b> en la pantalla «Compartir», toca «Portada» y luego «Agregar del carrete». Ya publicado: los tres puntos, «Editar», «Portada». Ahí mismo puedes ver cómo se recorta en tu perfil.</p>
+      <p class="note"><b>YouTube:</b> en la app YouTube Studio, al subir el Short o con el lápiz de un Short ya subido, busca la miniatura personalizada. Puede que no te aparezca si tu canal aún no cumple los requisitos de YouTube; entonces solo podrás elegir uno de los cuadros que te sugiere.</p>
+      <p class="note">Facebook: no verifiqué cómo se cambia. Las redes cambian sus menús; si algo no coincide, dime qué ves.</p>
+    </details>
+  </section>
+  <footer>Animar v1.3. Todo se procesa en este navegador; no se sube nada. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y los audios cargados viven solo en la memoria de esta página: si Chrome la recarga, vuelve a cargarlos.</footer>
 </main>
 <script>
 (() => {
   'use strict';
-  const VERSION = 'Animar v1.1';
+  const VERSION = 'Animar v1.3';
   const COUNT = 7, FPS = 30, MAXPIX = 5e6, MAXKEEP = 28;
   const NAMES = ['Gancho', 'Qué es', 'Paso 1', 'Paso 2', 'Paso 3', 'Error', 'Cierre'];
   const ZEND = [108, 104, 105, 105, 105, 106, 100]; // zoom final por imagen (tu guía); todos empiezan en 100 %
@@ -185,7 +201,7 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
     flag: {img: new Array(COUNT).fill(''), aud: new Array(COUNT).fill('')},
     group: 'A', lastGroup: '', zend: ZEND.slice(), kf: KF.slice(), fit: 'contain', curve: 'suave', gap: 0.2, tail: 0.5,
     loading: false, busy: false, checking: false, cancel: false,
-    tl: null, outUrl: null, outBlob: null, outName: 'video_boxeo.mp4', diag: []
+    cover: 0, tl: null, outUrl: null, outBlob: null, outName: 'video_boxeo.mp4', diag: []
   };
   let uid = 0;
   const ZE_IDS = [0, 1, 2, 3, 4, 5, 6].map((k) => 'ze' + k);
@@ -212,7 +228,7 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
   function baseName(name) { return String(name || '').replace(/^.*[\\/]/, ''); }
   function keyOf(name) { return baseName(name).replace(/\.[^.]+$/, '').replace(/\s*\(\d+\)\s*$/, '').trim().toLowerCase(); }
   function numOf(name) { // primer número del nombre (sin contar medidas como 9x16); solo vale del 1 al 7
-    const b = baseName(name).replace(/\.[^.]+$/, '').replace(/\d+\s*[x×]\s*\d+/gi, ' ');
+    const b = baseName(name).replace(/\.[^.]+$/, '').replace(/\s*\(\d+\)\s*$/, '').replace(/\d+\s*[x×]\s*\d+/gi, ' '); // sin el « (1)» de las copias
     const m = /\d+/.exec(b); if (!m) return null;
     const n = parseInt(m[0], 10);
     return n >= 1 && n <= COUNT ? n : null;
@@ -252,7 +268,7 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
     $('cancel').disabled = !S.busy;
     readSettings(); // devuelve a su estado la casilla del zoom 4 según el grupo
     if (b) stopOne();
-    renderPairs(); renderSpare(); refreshCreate();
+    renderPairs(); renderSpare(); refreshCreate(); refreshCover();
   }
   async function withLoading(statusId, fn) {
     if (locked()) {
@@ -561,6 +577,77 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
     });
   }
 
+  // ---------- portada (miniatura) ----------
+  function coverImg() { return byId('img', S.imgAt[S.cover]); }
+  function coverCanvas(w, h) { // la imagen elegida a 100 % de zoom, con el mismo encuadre del video
+    const im = coverImg(); if (!im || !im.bmp) return null;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    paintImage(c.getContext('2d'), w, h, im, 1);
+    return c;
+  }
+  function refreshCover() {
+    $('secCover').hidden = !S.imgs.length;
+    const sel = $('covSel'), want = String(S.cover);
+    const labels = NAMES.map((nm, k) => (k + 1) + ' · ' + nm + (byId('img', S.imgAt[k]) ? '' : ' (falta imagen)'));
+    if (sel.options.length !== COUNT || labels.some((t, k) => sel.options[k].textContent !== t)) {
+      sel.textContent = '';
+      labels.forEach((t, k) => { const o = document.createElement('option'); o.value = String(k); o.textContent = t; sel.appendChild(o); });
+    }
+    sel.value = want;
+    const pv = $('covPrev'), g = pv.getContext('2d'), im = coverImg();
+    g.fillStyle = '#000'; g.fillRect(0, 0, pv.width, pv.height);
+    if (im && im.bmp) { paintImage(g, pv.width, pv.height, im, 1); setStatus('covStatus', 'Vista previa de la imagen ' + (S.cover + 1) + '.'); }
+    else setStatus('covStatus', 'Ese lugar todavía no tiene imagen. Elige otro o cárgala arriba.', 'warn');
+    $('covDl').disabled = locked() || !im;
+    $('covShare').disabled = locked() || !im;
+    sel.disabled = locked();
+  }
+  async function coverBlob() {
+    const c = coverCanvas(1080, 1920); if (!c) throw new Error('ese lugar no tiene imagen');
+    try { return await new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('No pude preparar la portada (el lienzo no dio archivo).'))), 'image/jpeg', 0.95)); }
+    finally { c.width = 0; c.height = 0; }
+  }
+  const coverName = () => 'portada_' + String(S.cover + 1).padStart(2, '0') + '.jpg';
+  async function coverDownload() {
+    if (locked() || !coverImg()) return;
+    try {
+      const blob = await coverBlob(), url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = coverName(); a.style.display = 'none'; document.body.appendChild(a); a.click();
+      setTimeout(() => { try { a.remove(); } catch (e) { /* nada */ } }, 1000); setTimeout(() => URL.revokeObjectURL(url), 120000);
+      log('Portada: ' + coverName() + ' (' + Math.round(blob.size / 1024) + ' KB)');
+      setStatus('covStatus', '✔ Bajé ' + coverName() + ' (1080×1920). Búscala en tus Descargas y súbela como portada en cada red.', 'good');
+    } catch (e) { log('Portada: ' + errText(e)); setStatus('covStatus', '⚠ No pude preparar la portada: ' + errText(e), 'error'); }
+  }
+  async function coverShare() {
+    if (locked() || !coverImg()) return;
+    try { const blob = await coverBlob(); await navigator.share({files: [new File([blob], coverName(), {type: 'image/jpeg'})], title: 'Portada'}); }
+    catch (e) { if (!(e && e.name === 'AbortError')) { log('Portada compartir: ' + errText(e)); setStatus('covStatus', 'No pude compartir: ' + errText(e) + '. Usa «Descargar portada».', 'warn'); } }
+  }
+  function coverShareOk() { try { return !!(navigator.canShare && navigator.canShare({files: [new File([new Blob(['x'], {type: 'image/jpeg'})], 'portada.jpg', {type: 'image/jpeg'})]})); } catch (e) { return false; } }
+
+  // ---------- si sales de la pantalla mientras se crea, se pausa y sigue al volver ----------
+  function waitVisible(n, N, onProgress) {
+    log('En pausa: saliste de la pantalla (fotograma ' + n + ' de ' + N + ')');
+    onProgress(n / N * 0.97, 'En pausa: saliste de la pantalla. Vuelve a Animar para que siga (va en ' + Math.round(100 * n / N) + ' %).');
+    return new Promise((res) => {
+      const f = () => { if (!document.hidden || S.cancel) { document.removeEventListener('visibilitychange', f); log('Seguí al volver a la pantalla'); res(); } };
+      document.addEventListener('visibilitychange', f);
+    });
+  }
+  // ---------- almacenamiento: pedir que Chrome no lo borre solo ----------
+  async function storageInfo() {
+    let txt = '';
+    try {
+      if (navigator.storage && navigator.storage.persist) {
+        let p = navigator.storage.persisted ? await navigator.storage.persisted() : false;
+        if (!p) p = await navigator.storage.persist();
+        txt = p ? 'sí (Chrome no lo borra solo)' : 'no (Chrome podría borrarlo si falta espacio)';
+      } else txt = 'este navegador no lo ofrece';
+      if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); txt += ' · usado ' + Math.round((e.usage || 0) / 1048576) + ' MB de ' + Math.round((e.quota || 0) / 1048576) + ' MB posibles'; }
+    } catch (e) { txt = 'no pude consultarlo (' + errText(e) + ')'; }
+    log('Almacenamiento persistente: ' + txt);
+  }
+
   // ---------- línea de tiempo ----------
   function computeTimeline() {
     readSettings();
@@ -588,9 +675,12 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
   function drawFrame(ctx, w, h, t) {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, w, h);
     if (!S.tl) return;
-    const i = imageAt(t), it = S.tl.items[i], im = it.img, bmp = im.bmp;
+    const i = imageAt(t), it = S.tl.items[i];
+    paintImage(ctx, w, h, it.img, zoomAt(i, t));
+  }
+  function paintImage(ctx, w, h, im, z) { // una imagen con su zoom z (1 = 100 %), ya sobre fondo negro
+    const bmp = im.bmp;
     if (!bmp) return;
-    const z = zoomAt(i, t);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     if (S.fit === 'contain' && isOdd(bmp.width, bmp.height)) { // imagen completa, centrada, con fondo del color de sus esquinas
       ctx.fillStyle = im.bg || '#211912'; ctx.fillRect(0, 0, w, h);
@@ -705,7 +795,7 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
       setStatus('pairsStatus', '✔ Los 7 pares están completos. El video durará ' + fmt(S.tl.total) + '.' + (p.warn.length ? ' Ojo: ' + p.warn.length + ' ' + plural(p.warn.length, 'imagen no es', 'imágenes no son') + ' 9:16.' : ''), 'good');
     }
     setStatus('status2', p.block.length ? 'Falta cargar imágenes y audios.' : 'Listo para crear el video.');
-    renderPairs(); renderSpare(); refreshCreate();
+    renderPairs(); renderSpare(); refreshCreate(); refreshCover();
   }
 
   // ---------- empaquetador MP4 mínimo ----------
@@ -836,6 +926,7 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
     const vf0 = await findVideoConfig(W, H, bitrate); const vcfg = vf0.cfg;
     need('codificador de video H.264 para ' + W + '×' + H, !!vcfg);
     const af0 = await findAudioConfig(kind); const acfg = af0.cfg, rate = af0.rate, ch = af0.ch;
+    log('Config de video: ' + JSON.stringify(vcfg) + ' · config de audio: ' + JSON.stringify(acfg));
     need('codificador de audio ' + label, !!acfg, true);
 
     let venc = null, aenc = null, fail = null;
@@ -901,6 +992,8 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
       const N = S.tl.frames, tv0 = performance.now();
       for (let n = 0; n < N; n++) {
         if (S.cancel) throw new Cancelled(); if (fail) throw fail;
+        if (document.hidden) await waitVisible(n, N, onProgress);
+        if (S.cancel) throw new Cancelled();
         drawFrame(ctx, W, H, n / FPS);
         const vf = new VideoFrame(canvas, {timestamp: Math.round(n * 1e6 / FPS), duration: Math.round(1e6 / FPS)});
         venc.encode(vf, {keyFrame: n % FPS === 0}); vf.close();
@@ -1093,7 +1186,7 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
           res = await exportRealtime(setProgress);
         }
       }
-      if (wasHidden) note += (note ? ' ' : '') + 'Saliste de la pantalla mientras trabajaba; si el video sale raro, repítelo sin salir.';
+      if (wasHidden) note += (note ? ' ' : '') + 'Saliste de la pantalla mientras trabajaba: pausé y seguí al volver. Si el video sale raro, repítelo sin salir.';
       const secs = ((performance.now() - t0) / 1000).toFixed(0);
       log('Listo: ' + res.method + ', ' + (res.blob.size / 1048576).toFixed(1) + ' MB, ' + secs + ' s de trabajo. ' + res.detail);
       showResult(res, note);
@@ -1125,8 +1218,12 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
     v.onloadedmetadata = () => {
       dur.textContent = Number.isFinite(v.duration) ? 'Duración que lee el reproductor: ' + v.duration.toFixed(1) + ' s (esperada ' + S.tl.total.toFixed(1) + ' s).' : 'El reproductor no pudo leer la duración (encabezado sin duración).';
       log('Duración leída por <video>: ' + v.duration + ' s; tamaño ' + v.videoWidth + '×' + v.videoHeight);
+      if (Number.isFinite(v.duration) && Math.abs(v.duration - S.tl.total) > 0.6) dur.textContent += ' ⚠ No coincide con lo esperado: no lo subas, créalo otra vez.';
     };
-    v.onerror = () => { dur.textContent = 'Este navegador no puede reproducir el archivo aquí (aun así se puede descargar).'; log('<video> no pudo reproducir el resultado'); };
+    v.onerror = () => { dur.textContent = 'Este navegador no puede reproducir el archivo aquí (aun así se puede descargar).'; log('<video> no pudo reproducir el resultado' + (v.error ? ' (código ' + v.error.code + (v.error.message ? ': ' + v.error.message : '') + ')' : '')); };
+    let nev = 0; // se anota qué hace el reproductor para saber dónde se detiene (máximo 40 avisos)
+    const ev = (name) => () => { if (++nev > 40) return; log('<video> ' + name + ' en ' + v.currentTime.toFixed(2) + ' s (estado ' + v.readyState + ', red ' + v.networkState + (v.paused ? ', en pausa' : '') + ')'); };
+    v.onpause = ev('pausa'); v.onwaiting = ev('espera datos'); v.onstalled = ev('se atoró'); v.onended = ev('terminó'); v.onplaying = ev('reproduciendo');
     $('result').hidden = false;
     try { const f = new File([res.blob], S.outName, {type: res.blob.type}); $('share').hidden = !(navigator.canShare && navigator.canShare({files: [f]})); } catch (e) { $('share').hidden = true; }
     showDiag();
@@ -1193,6 +1290,10 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
   window.addEventListener('pagehide', () => { stopOne(); if (S.outUrl) { try { URL.revokeObjectURL(S.outUrl); } catch (e) { /* nada */ } } });
 
   // ---------- arranque ----------
+  storageInfo();
+  $('covSel').onchange = () => { S.cover = parseInt($('covSel').value, 10) || 0; refreshCover(); };
+  $('covDl').onclick = () => coverDownload();
+  $('covShare').onclick = () => coverShare();
   $('envGet').onclick = () => loadEnvio();
   $('envDel').onclick = async () => {
     if (locked()) return;
@@ -1206,9 +1307,10 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
     try { emb = ['about:', 'content:', 'file:'].includes(location.protocol) || window.self !== window.top; } catch (e) { emb = true; }
     if (emb) { setStatus('stFiles', 'Ojo: esta página está abierta dentro de otra app o desde un archivo. Ábrela desde su dirección de GitHub Pages en Chrome para que funcione completa.', 'warn'); log('Página incrustada o file:'); }
   })();
+  $('covShare').hidden = !coverShareOk();
   refreshEnv();
   if (new URLSearchParams(location.search).get('desde') === 'estudio') loadEnvio();
-  if (TEST) window.__ANIMAR_TEST__ = {loadEnvio, refreshEnv, envRead, clearLoaded, S, placeBatch, numOf, keyOf, kindOf, computeTimeline, zoomAt, imageAt, drawFrame, buildMp4, readSettings, readZip, problems, assignManual, afterChange, diagText, makeImage, makeAudio};
+  if (TEST) window.__ANIMAR_TEST__ = {coverCanvas, coverBlob, refreshCover, loadEnvio, refreshEnv, envRead, clearLoaded, S, placeBatch, numOf, keyOf, kindOf, computeTimeline, zoomAt, imageAt, drawFrame, buildMp4, readSettings, readZip, problems, assignManual, afterChange, diagText, makeImage, makeAudio};
 })();
 </script>
 </body>
