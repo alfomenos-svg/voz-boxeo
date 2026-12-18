@@ -184,7 +184,7 @@ input[type=number]{max-width:100%}
 <script>
 (() => {
   'use strict';
-  const VERSION = 'Estudio v3.2';
+  const VERSION = 'Estudio v3.3';
   const TEST = new URLSearchParams(location.search).get('test') === '1';
   const $ = (id) => document.getElementById(id);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -199,7 +199,7 @@ input[type=number]{max-width:100%}
   ];
 
   // imgs: {id, file, name, ow, oh, thumb, status, cls, isNew}
-  const S = {imgs: [], enc: {on: true, top: 12, bottom: 20, sides: 10, titleY: 17, same: true}, fit: 'contain', fmt: 'jpg', busy: false, cancel: false, sending: false, lastNav: '', diag: [], out: null, zipLimit: 100e6};
+  const S = {imgs: [], enc: {on: true, top: 12, bottom: 20, sides: 10, titleY: 17, same: true}, fit: 'contain', fmt: 'jpg', busy: false, cancel: false, sending: false, committing: false, lastNav: '', diag: [], out: null, zipLimit: 100e6};
   // items: {text, full, key, blob, dur, err}   cache: Map key -> registro guardado en IndexedDB
   const A = {items: [], cache: new Map(), player: null, url: null, playing: -1, out: null, dbOk: true};
   const mk = {voice: 'es_MX-ald-medium', speed: 0.9, busy: false, creating: false, testing: false, sid: 'mkStatus', failVoice: '', pend: null, cancelWait: 60000, settleWait: 120000, live: 0, maxLive: 0, cancel: false, cancelHook: null, good: null, mods: {}, cats: {}, engine: null, delay: 0, failAt: -1, failText: ''};
@@ -506,7 +506,7 @@ input[type=number]{max-width:100%}
     const b = locked();
     LOCK_IDS.forEach((id) => { const e = $(id); if (e) e.disabled = b; });
     $('aText').readOnly = b;
-    $('imgCancel').disabled = !S.busy || S.sending; $('sendCancel').disabled = !S.sending; $('mkCancel').disabled = !mk.creating || mk.testing; $('vtCancel').disabled = !(mk.creating && mk.testing); $('vtText').readOnly = b;
+    $('imgCancel').disabled = !S.busy || S.sending; $('sendCancel').disabled = !S.sending || S.committing; $('mkCancel').disabled = !mk.creating || mk.testing; $('vtCancel').disabled = !(mk.creating && mk.testing); $('vtText').readOnly = b;
     renderImages(true); renderAudios(true); renderVoiceTests();
   }
   function setBusy(b) { S.busy = b; if (b) { ordShut(); wakeOn(); } else wakeOff(); applyLocks(); }
@@ -1104,7 +1104,8 @@ input[type=number]{max-width:100%}
       if (S.cancel) { setStatus('sendStatus', 'Cancelado. No mandé nada.', 'warn'); return; }
       const auds = items.map((it, i) => ({name: 'audio_' + String(i + 1).padStart(2, '0') + '.wav', type: it.blob.type || 'audio/wav', blob: it.blob}));
       const bytes = imgs.concat(auds).reduce((s, x) => s + x.blob.size, 0), time = Date.now();
-      setStatus('sendStatus', 'Guardando para Animar…'); setProgress('sendBar', SEND_COUNT / (SEND_COUNT + 1));
+      S.committing = true; $('sendCancel').disabled = true; // desde aquí ya no se puede cancelar: se guarda completo o no se guarda
+      setStatus('sendStatus', 'Guardando para Animar (ya no se puede cancelar)…'); setProgress('sendBar', SEND_COUNT / (SEND_COUNT + 1));
       await envWrite([{key: 'actual', time, imgs, auds}, {key: 'meta', time, from: VERSION, nImgs: imgs.length, nAuds: auds.length, bytes}]);
       const back = await envRead('actual');
       const same = back && back.time === time && back.imgs && back.auds && back.imgs.length === imgs.length && back.auds.length === auds.length
@@ -1119,8 +1120,22 @@ input[type=number]{max-width:100%}
       log('Mandar a Animar: ' + errText(e));
       const quota = e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message || '')));
       setStatus('sendStatus', '⚠ No pude mandarlo: ' + (quota ? 'no cupo en el almacenamiento de Chrome.' : errText(e) + '.') + ' Usa los botones de bajar (arriba) y súbelos en Animar.', 'error');
-    } finally { S.sending = false; setBusy(false); setProgress('sendBar', 0); }
+    } finally { S.sending = false; S.committing = false; setBusy(false); setProgress('sendBar', 0); }
     if (sent) setTimeout(() => goTo('animar.html?desde=estudio'), 400);
+  }
+
+  // ---------- almacenamiento: pedir que Chrome no lo borre solo ----------
+  async function storageInfo() {
+    let txt = '';
+    try {
+      if (navigator.storage && navigator.storage.persist) {
+        let p = navigator.storage.persisted ? await navigator.storage.persisted() : false;
+        if (!p) p = await navigator.storage.persist();
+        txt = p ? 'sí (Chrome no lo borra solo)' : 'no (Chrome podría borrarlo si falta espacio)';
+      } else txt = 'este navegador no lo ofrece';
+      if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); txt += ' · usado ' + Math.round((e.usage || 0) / 1048576) + ' MB de ' + Math.round((e.quota || 0) / 1048576) + ' MB posibles'; }
+    } catch (e) { txt = 'no pude consultarlo (' + errText(e) + ')'; }
+    log('Almacenamiento persistente: ' + txt);
   }
 
   // ---------- diagnóstico ----------
@@ -1192,6 +1207,7 @@ input[type=number]{max-width:100%}
     try { $('aText').value = localStorage.getItem(TEXT_KEY) || ''; } catch (e) { /* sin textos */ }
     $('foot').textContent = VERSION + '. Todo se procesa en este navegador. La voz para crear audios se descarga de internet la primera vez (Hugging Face y un CDN) y se genera en tu cel. Tus audios hechos y tus textos se guardan en este Chrome; las imágenes no se guardan: si recargas, vuelve a agregarlas (tus originales no se tocan).';
     renderImages(); await loadCache(); rebuildItems(); applyLocks();
+    storageInfo();
   }
   if (TEST) window.__ESTUDIO_TEST__ = {sendToAnimar, envRead, vt, testVoices, vtUse, S, A, mk, ord, hash, mkSplit, zipBlobs, crc32, renderFinal, ordOpen, ordPick, createAudios, rebuildItems, exportImages, exportAudios, diagText, mkEngine, mkTestWav, wavParse};
   init();
