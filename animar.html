@@ -63,6 +63,8 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
 .sparerow{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0}
 .sparerow:last-child{border-bottom:0}.sparerow span{min-width:0;overflow-wrap:anywhere;font-size:.9rem}
 .bigstatus{font-weight:650}
+.envbox{border:1px solid var(--line);background:#15212b;border-radius:10px;padding:10px;margin:0 0 12px}
+.envbox p{margin:0 0 8px}
 </style>
 </head>
 <body>
@@ -72,6 +74,10 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
 
   <section class="panel">
     <h2>1. Tus archivos <span id="cnt" class="count"></span></h2>
+    <div id="envBox" class="envbox" hidden>
+      <p id="envInfo" class="note"></p>
+      <div class="actions"><button id="envGet">Traer de Estudio</button><button id="envDel" class="secondary">Borrar lo enviado</button></div>
+    </div>
     <div class="actions">
       <button id="pickImgs">Agregar imágenes</button>
       <button id="pickAud">Agregar audios</button>
@@ -153,12 +159,12 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
       <textarea id="diagBox" readonly aria-label="Diagnóstico"></textarea>
     </details>
   </section>
-  <footer>Animar v1. Todo se procesa en este navegador; no se sube nada. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y los audios cargados viven solo en la memoria de esta página: si Chrome la recarga, vuelve a cargarlos.</footer>
+  <footer>Animar v1.1. Todo se procesa en este navegador; no se sube nada. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y los audios cargados viven solo en la memoria de esta página: si Chrome la recarga, vuelve a cargarlos.</footer>
 </main>
 <script>
 (() => {
   'use strict';
-  const VERSION = 'Animar v1';
+  const VERSION = 'Animar v1.1';
   const COUNT = 7, FPS = 30, MAXPIX = 5e6, MAXKEEP = 28;
   const NAMES = ['Gancho', 'Qué es', 'Paso 1', 'Paso 2', 'Paso 3', 'Error', 'Cierre'];
   const ZEND = [108, 104, 105, 105, 105, 106, 100]; // zoom final por imagen (tu guía); todos empiezan en 100 %
@@ -240,7 +246,7 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
   function refreshCreate() { $('create').disabled = !!(locked() || problems().block.length > 0); }
   function applyLocks() {
     const b = locked();
-    ['pickImgs', 'pickAud', 'clearAll', 'confirm', 'checkDev'].forEach((id) => { $(id).disabled = b; });
+    ['pickImgs', 'pickAud', 'clearAll', 'confirm', 'checkDev', 'envGet', 'envDel'].forEach((id) => { $(id).disabled = b; });
     SETTING_IDS.forEach((id) => { $(id).disabled = b; });
     document.querySelectorAll('input[name=group]').forEach((r) => { r.disabled = b; });
     $('cancel').disabled = !S.busy;
@@ -475,6 +481,84 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
     log(msg + (err ? ' | ' + err : ''));
     setStatus('stFiles', msg + err, err || spare || byOrder ? 'warn' : 'good');
     afterChange();
+  }
+
+  // ---------- lo que manda Estudio (comparten el almacenamiento de este sitio) ----------
+  const ENV_DB = 'animar_envio_v1', ENV_STORE = 'envio';
+  function envOpen() {
+    return new Promise((res, rej) => {
+      if (!('indexedDB' in window)) { rej(new Error('Este navegador no tiene almacenamiento local.')); return; }
+      let dead = false, timer = null;
+      const fail = (e) => { if (dead) return; dead = true; clearTimeout(timer); rej(e); };
+      let r;
+      try { r = indexedDB.open(ENV_DB, 1); } catch (e) { rej(e); return; }
+      timer = setTimeout(() => fail(new Error('el almacenamiento tardó demasiado')), 8000);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(ENV_STORE)) r.result.createObjectStore(ENV_STORE, {keyPath: 'key'}); };
+      r.onsuccess = () => { clearTimeout(timer); if (dead) { try { r.result.close(); } catch (e) { /* nada */ } return; } dead = true; res(r.result); };
+      r.onerror = () => fail(r.error || new Error('No pude abrir el almacenamiento.'));
+      r.onblocked = () => fail(new Error('almacenamiento bloqueado'));
+    });
+  }
+  async function envRead(key) {
+    const db = await envOpen();
+    try {
+      return await new Promise((res, rej) => {
+        const q = db.transaction(ENV_STORE, 'readonly').objectStore(ENV_STORE).get(key);
+        q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error || new Error('No pude leer lo enviado.'));
+      });
+    } finally { try { db.close(); } catch (e) { /* nada */ } }
+  }
+  async function envDelete() {
+    const db = await envOpen();
+    try {
+      await new Promise((res, rej) => {
+        const tx = db.transaction(ENV_STORE, 'readwrite'), st = tx.objectStore(ENV_STORE);
+        st.delete('actual'); st.delete('meta');
+        tx.oncomplete = () => res();
+        tx.onerror = () => rej(tx.error || new Error('No pude borrar lo enviado.'));
+        tx.onabort = () => rej(tx.error || new Error('No pude borrar lo enviado.'));
+      });
+    } finally { try { db.close(); } catch (e) { /* nada */ } }
+  }
+  function agoText(t) {
+    const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+    if (m < 1) return 'hace un momento';
+    if (m < 60) return 'hace ' + m + ' min';
+    const h = Math.round(m / 60); if (h < 24) return 'hace ' + h + ' h';
+    const d = Math.round(h / 24); return 'hace ' + d + ' ' + plural(d, 'día', 'días');
+  }
+  async function refreshEnv() {
+    let meta = null;
+    try { meta = await envRead('meta'); } catch (e) { log('Mirar lo enviado: ' + errText(e)); }
+    const box = $('envBox');
+    if (!meta || !meta.time) { box.hidden = true; return null; }
+    const old = Date.now() - meta.time > 6 * 3600 * 1000;
+    $('envInfo').textContent = 'Estudio te mandó ' + meta.nImgs + ' ' + plural(meta.nImgs, 'imagen', 'imágenes') + ' y ' + meta.nAuds + ' ' + plural(meta.nAuds, 'audio', 'audios') + ' ' + agoText(meta.time) + ' (' + (meta.bytes / 1048576).toFixed(1) + ' MB).' + (old ? ' Ojo: ya tiene rato; revisa que sea de tu video de hoy.' : '');
+    box.hidden = false;
+    return meta;
+  }
+  function clearLoaded() {
+    stopOne();
+    S.imgs.forEach((it) => { try { it.bmp.close(); } catch (e) { /* nada */ } });
+    S.imgs = []; S.auds = []; S.imgAt.fill(null); S.audAt.fill(null); S.flag.img.fill(''); S.flag.aud.fill('');
+  }
+  function loadEnvio() {
+    return withLoading('stFiles', async () => {
+      setStatus('stFiles', 'Trayendo lo que mandó Estudio…');
+      let rec = null;
+      try { rec = await envRead('actual'); }
+      catch (e) { log('Traer de Estudio: ' + errText(e)); setStatus('stFiles', '⚠ No pude leer lo que mandó Estudio: ' + errText(e) + '. Usa «Agregar imágenes» y «Agregar audios».', 'error'); return; }
+      if (!rec || !Array.isArray(rec.imgs) || !Array.isArray(rec.auds) || !rec.imgs.length || !rec.auds.length) {
+        log('Traer de Estudio: no hay nada guardado');
+        setStatus('stFiles', 'No encontré nada mandado desde Estudio. En Estudio toca «Enviar a Animar» (sección 3), o agrega tus archivos aquí.', 'warn');
+        return;
+      }
+      clearLoaded(); // lo que ya había en pantalla no se mezcla con lo nuevo
+      const stamp = rec.time || Date.now();
+      const files = rec.imgs.concat(rec.auds).map((x) => new File([x.blob], x.name, {type: x.type || '', lastModified: stamp}));
+      log('Traje de Estudio: ' + files.map((f) => f.name).join(' | '));
+      await addFilesRun(files);
+    });
   }
 
   // ---------- línea de tiempo ----------
@@ -1076,9 +1160,7 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
   $('fImgs').onchange = onPick; $('fAud').onchange = onPick;
   $('clearAll').onclick = () => {
     if (locked()) return;
-    stopOne();
-    S.imgs.forEach((it) => { try { it.bmp.close(); } catch (e) { /* nada */ } });
-    S.imgs = []; S.auds = []; S.imgAt.fill(null); S.audAt.fill(null); S.flag.img.fill(''); S.flag.aud.fill('');
+    clearLoaded();
     setStatus('stFiles', 'Quedó vacío.');
     afterChange();
   };
@@ -1111,13 +1193,22 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
   window.addEventListener('pagehide', () => { stopOne(); if (S.outUrl) { try { URL.revokeObjectURL(S.outUrl); } catch (e) { /* nada */ } } });
 
   // ---------- arranque ----------
+  $('envGet').onclick = () => loadEnvio();
+  $('envDel').onclick = async () => {
+    if (locked()) return;
+    try { await envDelete(); log('Borré lo enviado desde Estudio.'); setStatus('stFiles', 'Borré lo que mandó Estudio. Lo que ya cargaste en esta página sigue aquí, y tus archivos de Descargas no se tocan.', 'good'); }
+    catch (e) { log('Borrar lo enviado: ' + errText(e)); setStatus('stFiles', '⚠ No pude borrarlo: ' + errText(e), 'error'); }
+    refreshEnv();
+  };
   restoreSettings(); readSettings(); syncZoomInputs(); renderGroupHint(); afterChange();
   (function embedHint() {
     let emb = false;
     try { emb = ['about:', 'content:', 'file:'].includes(location.protocol) || window.self !== window.top; } catch (e) { emb = true; }
     if (emb) { setStatus('stFiles', 'Ojo: esta página está abierta dentro de otra app o desde un archivo. Ábrela desde su dirección de GitHub Pages en Chrome para que funcione completa.', 'warn'); log('Página incrustada o file:'); }
   })();
-  if (TEST) window.__ANIMAR_TEST__ = {S, placeBatch, numOf, keyOf, kindOf, computeTimeline, zoomAt, imageAt, drawFrame, buildMp4, readSettings, readZip, problems, assignManual, afterChange, diagText, makeImage, makeAudio};
+  refreshEnv();
+  if (new URLSearchParams(location.search).get('desde') === 'estudio') loadEnvio();
+  if (TEST) window.__ANIMAR_TEST__ = {loadEnvio, refreshEnv, envRead, clearLoaded, S, placeBatch, numOf, keyOf, kindOf, computeTimeline, zoomAt, imageAt, drawFrame, buildMp4, readSettings, readZip, problems, assignManual, afterChange, diagText, makeImage, makeAudio};
 })();
 </script>
 </body>
