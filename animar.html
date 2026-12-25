@@ -66,6 +66,8 @@ select.lugar{width:auto;min-height:44px;padding:4px 8px;font-size:.88rem}
 .envbox{border:1px solid var(--line);background:#15212b;border-radius:10px;padding:10px;margin:0 0 12px}
 .envbox p{margin:0 0 8px}
 summary{padding:13px 0}
+#subText{width:100%;min-height:170px;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:inherit;resize:vertical}
+#subText:disabled{opacity:.6}
 </style>
 </head>
 <body>
@@ -138,6 +140,25 @@ summary{padding:13px 0}
     </details>
   </section>
 
+  <section class="panel" id="secSubs">
+    <h2>Subtítulos (opcional)</h2>
+    <div class="radios"><label><input type="checkbox" id="subOn" autocomplete="off"><span><b>Poner subtítulos por frase en el video.</b> Siempre empieza apagado: así el video sale igual que antes.</span></label></div>
+    <div class="field" style="margin-top:12px"><label for="subText">Textos de los 7 audios, en orden</label>
+      <textarea id="subText" rows="8" autocomplete="off" placeholder="1) Texto del audio 1&#10;&#10;2) Texto del audio 2&#10;…"></textarea></div>
+    <div id="subStatus" class="status" role="status" aria-live="polite">Aún no hay textos. Si vienes de Estudio, los trae solos; si no, pégalos aquí.</div>
+    <p class="note">Sirve «1) … 2) …», o un párrafo por audio. Cada frase lleva de 2 a 5 palabras, en blanco con contorno negro. La sincronía es aproximada: la calculo con las pausas de la voz, no con cada palabra.</p>
+    <div class="row2">
+      <div class="field"><label for="subPos">Altura (% de la pantalla)</label><input id="subPos" type="number" inputmode="decimal" min="60" max="90" step="1" value="79"></div>
+      <div class="field"><label for="subSize">Tamaño (% del ancho)</label><input id="subSize" type="number" inputmode="decimal" min="3.5" max="9" step="0.1" value="5.8"></div>
+    </div>
+    <div class="field"><label for="subPrevSel">Vista previa del audio</label><select id="subPrevSel"></select></div>
+    <canvas id="subPrev" width="216" height="384" aria-label="Vista previa de los subtítulos" style="display:block;width:216px;height:384px;border:1px solid var(--line);border-radius:8px;margin:0 0 10px;background:#000"></canvas>
+    <details>
+      <summary>Ver cómo se dividen las frases</summary>
+      <div id="subList"></div>
+    </details>
+  </section>
+
   <section class="panel">
     <h2>4. Crear el video</h2>
     <p class="note warning">Cuando empiece, deja esta pantalla abierta y encendida hasta que termine. Si cambias de app puede ir muy lento o fallar.</p>
@@ -175,12 +196,12 @@ summary{padding:13px 0}
       <p class="note">Facebook: no verifiqué cómo se cambia. Las redes cambian sus menús; si algo no coincide, dime qué ves.</p>
     </details>
   </section>
-  <footer>Animar v1.3. Todo se procesa en este navegador; no se sube nada. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y los audios cargados viven solo en la memoria de esta página: si Chrome la recarga, vuelve a cargarlos.</footer>
+  <footer>Animar v1.4.1. Todo se procesa en este navegador; no se sube nada. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y los audios cargados viven solo en la memoria de esta página: si Chrome la recarga, vuelve a cargarlos.</footer>
 </main>
 <script>
 (() => {
   'use strict';
-  const VERSION = 'Animar v1.3';
+  const VERSION = 'Animar v1.4.1';
   const COUNT = 7, FPS = 30, MAXPIX = 5e6, MAXKEEP = 28;
   const NAMES = ['Gancho', 'Qué es', 'Paso 1', 'Paso 2', 'Paso 3', 'Error', 'Cierre'];
   const ZEND = [108, 104, 105, 105, 105, 106, 100]; // zoom final por imagen (tu guía); todos empiezan en 100 %
@@ -259,16 +280,17 @@ summary{padding:13px 0}
     for (let k = 0; k < COUNT; k++) { const im = byId('img', S.imgAt[k]); if (im && isOdd(im.bmp.width, im.bmp.height)) warn.push(k + 1); }
     return {block, warn};
   }
-  function refreshCreate() { $('create').disabled = !!(locked() || problems().block.length > 0); }
+  function refreshCreate() { $('create').disabled = !!(locked() || problems().block.length > 0 || subProblem()); }
   function applyLocks() {
     const b = locked();
     ['pickImgs', 'pickAud', 'clearAll', 'confirm', 'checkDev', 'envGet', 'envDel'].forEach((id) => { $(id).disabled = b; });
     SETTING_IDS.forEach((id) => { $(id).disabled = b; });
+    SUB_IDS.forEach((id) => { $(id).disabled = b; });
     document.querySelectorAll('input[name=group]').forEach((r) => { r.disabled = b; });
     $('cancel').disabled = !S.busy;
     readSettings(); // devuelve a su estado la casilla del zoom 4 según el grupo
     if (b) stopOne();
-    renderPairs(); renderSpare(); refreshCreate(); refreshCover();
+    renderPairs(); renderSpare(); refreshCreate(); refreshCover(); refreshSubUI();
   }
   async function withLoading(statusId, fn) {
     if (locked()) {
@@ -282,7 +304,7 @@ summary{padding:13px 0}
   // ---------- ajustes ----------
   function saveSettings() {
     try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify({zend: S.zend, kf: S.kf, fit: S.fit, curve: S.curve, gap: S.gap, tail: S.tail, method: $('method').value, res: $('res').value, bitrate: $('bitrate').value}));
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({zend: S.zend, kf: S.kf, fit: S.fit, curve: S.curve, gap: S.gap, tail: S.tail, method: $('method').value, res: $('res').value, bitrate: $('bitrate').value, subPos: S.sub.pos, subSize: S.sub.size}));
     } catch (e) { /* sin almacenamiento: no pasa nada */ }
   }
   function restoreSettings() {
@@ -296,6 +318,8 @@ summary{padding:13px 0}
         if (o.curve === 'suave' || o.curve === 'lineal') $('curve').value = o.curve;
         if (Number.isFinite(o.gap)) $('gap').value = o.gap;
         if (Number.isFinite(o.tail)) $('tail').value = o.tail;
+        if (Number.isFinite(o.subPos)) $('subPos').value = clamp(o.subPos, 60, 90);
+        if (Number.isFinite(o.subSize)) $('subSize').value = clamp(o.subSize, 3.5, 9);
         ['method', 'res', 'bitrate'].forEach((id) => { if (o[id] && Array.from($(id).options).some((op) => op.value === String(o[id]))) $(id).value = o[id]; });
       }
     } catch (e) { /* ignorar */ }
@@ -309,6 +333,7 @@ summary{padding:13px 0}
     S.fit = $('fit').value;
     S.gap = num('gap', 0.2, 0, 2);
     S.tail = num('tail', 0.5, 0, 3);
+    readSubs();
     $('bopts').hidden = S.group !== 'B';
     $('ze3').disabled = locked() || S.group === 'B';
     const l3 = document.querySelector('label[for=ze3]'); if (l3) l3.textContent = '4 · Paso 2' + (S.group === 'B' ? ' (usa los 3 de abajo)' : '');
@@ -570,6 +595,8 @@ summary{padding:13px 0}
         return;
       }
       clearLoaded(); // lo que ya había en pantalla no se mezcla con lo nuevo
+      if (Array.isArray(rec.textos) && rec.textos.length === COUNT && rec.textos.every((x) => typeof x === 'string')) { $('subText').value = rec.textos.map((x, i) => (i + 1) + ') ' + x).join('\n\n'); log('Traje de Estudio los 7 textos para subtítulos'); }
+      else { $('subText').value = ''; log('Estudio no mandó textos (versión anterior): los subtítulos necesitan que los pegues'); }
       const stamp = rec.time || Date.now();
       const files = rec.imgs.concat(rec.auds).map((x) => new File([x.blob], x.name, {type: x.type || '', lastModified: stamp}));
       log('Traje de Estudio: ' + files.map((f) => f.name).join(' | '));
@@ -626,6 +653,11 @@ summary{padding:13px 0}
   function coverShareOk() { try { return !!(navigator.canShare && navigator.canShare({files: [new File([new Blob(['x'], {type: 'image/jpeg'})], 'portada.jpg', {type: 'image/jpeg'})]})); } catch (e) { return false; } }
 
   // ---------- si sales de la pantalla mientras se crea, se pausa y sigue al volver ----------
+  async function settleAfterPause(enc, getFail) { // al volver de una pausa: vaciar el codificador; el siguiente fotograma va como clave
+    try { await withTimeout(enc.flush(), 20000, 'video'); } catch (e) { log('Después de la pausa no pude vaciar el codificador: ' + errText(e)); }
+    const f = getFail(); if (f) throw f;
+    log('Seguí con un fotograma clave nuevo');
+  }
   function waitVisible(n, N, onProgress) {
     log('En pausa: saliste de la pantalla (fotograma ' + n + ' de ' + N + ')');
     onProgress(n / N * 0.97, 'En pausa: saliste de la pantalla. Vuelve a Animar para que siga (va en ' + Math.round(100 * n / N) + ' %).');
@@ -648,6 +680,256 @@ summary{padding:13px 0}
     log('Almacenamiento persistente: ' + txt);
   }
 
+  // ---------- subtítulos por frase (opcional; apagados por defecto) ----------
+  const SUB_IDS = ['subOn', 'subText', 'subPos', 'subSize', 'subPrevSel'];
+  const SUB_DEF = {pos: 79, size: 5.8};
+  const SUB_LEAD = 0.06, SUB_HOLD = 0.35, SUB_MAXW = 5; // adelanto al aparecer, cuánto sigue la última frase, palabras por frase
+  const WEAK = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'al', 'y', 'e', 'a', 'en', 'con', 'que', 'por', 'para', 'un', 'una', 'unos', 'unas', 'se', 'su', 'sus', 'tu', 'tus', 'mi', 'mis', 'o', 'u', 'ni', 'no', 'lo', 'le', 'les', 'me', 'te', 'sin', 'sobre', 'como', 'si']);
+  S.sub = {on: false, texts: [], pos: SUB_DEF.pos, size: SUB_DEF.size, entries: [], phrases: [], info: [], warn: '', used: false};
+
+  function wordsOf(s) { return String(s || '').split(/\s+/).filter(Boolean); }
+  function isWeak(w) { return WEAK.has(w.toLowerCase().replace(/[^a-záéíóúüñ]/g, '')); }
+  function syl(word) { // sílabas estimadas de una palabra en español (aprox.: diptongos y hiatos básicos)
+    const raw = String(word || '').toLowerCase();
+    if (/\d/.test(raw)) return Math.max(1, (raw.match(/\d+/g) || []).length * 2);
+    let w = raw.replace(/[^a-záéíóúüñ]/g, '');
+    if (!w) return 0;
+    w = w.replace(/qu(?=[ei])/g, 'q').replace(/gu(?=[eiéí])/g, 'g'); // la «u» de que, qui, gue, gui no suena
+    w = w.replace(/y(?=[aeiouáéíóú])/g, 'j');                          // «y» antes de vocal es consonante
+    w = w.replace(/y/g, 'i');                                          // «y» sola o al final suena como «i»
+    const V = 'aeiouáéíóúü', STRONG = 'aeoáéó', ACC_WEAK = 'íú';
+    let n = 0, prev = '';
+    for (const ch of w) {
+      if (V.indexOf(ch) < 0) { prev = ''; continue; }
+      if (!prev) n++;
+      else {
+        const hiatus = (STRONG.indexOf(prev) >= 0 && STRONG.indexOf(ch) >= 0) || ACC_WEAK.indexOf(prev) >= 0 || ACC_WEAK.indexOf(ch) >= 0;
+        if (hiatus) n++;
+      }
+      prev = ch;
+    }
+    return Math.max(1, n);
+  }
+  function sylOf(text) { return wordsOf(text).reduce((s, w) => s + syl(w), 0) || 1; }
+
+  function chunkWords(words) { // parte una cláusula larga en trozos de máx. SUB_MAXW palabras, parejos y sin terminar en palabra «débil»
+    const n = words.length;
+    if (n <= SUB_MAXW) return [words.slice()];
+    const m = Math.ceil(n / SUB_MAXW), cuts = [0];
+    for (let i = 1; i < m; i++) cuts.push(Math.round(i * n / m));
+    cuts.push(n);
+    for (let i = 1; i < m; i++) {
+      let b = cuts[i];
+      while (b - 1 > cuts[i - 1] && isWeak(words[b - 1]) && (cuts[i + 1] - (b - 1)) <= SUB_MAXW + 1) b--;
+      cuts[i] = b;
+    }
+    const out = [];
+    for (let i = 0; i < m; i++) out.push(words.slice(cuts[i], cuts[i + 1]));
+    return out.filter((c) => c.length);
+  }
+  function cleanPhrase(s) { return s.replace(/^[\s,;:.…]+/, '').replace(/[\s,;:.…]+$/, '').replace(/\s+/g, ' '); }
+  function splitPhrases(text) { // → [{text, syl, st}]; st = fuerza del corte que viene DESPUÉS (0 dentro de cláusula, 1 coma, 2 fin de oración, 3 fin del audio)
+    const t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!t) return [];
+    const out = [];
+    const sentences = t.replace(/([.?!…]+["»”)]*)\s+/g, '$1\u0001').split('\u0001').filter((x) => x.trim());
+    sentences.forEach((sen, si) => {
+      let clauses = sen.replace(/([,;:])\s+/g, '$1\u0002').split('\u0002').map((c) => c.trim()).filter(Boolean);
+      const merged = []; // cláusulas muy cortas se pegan con la vecina si juntas caben
+      clauses.forEach((c) => {
+        const last = merged[merged.length - 1];
+        if (last && (wordsOf(last).length <= 2 || wordsOf(c).length <= 2) && wordsOf(last).length + wordsOf(c).length <= SUB_MAXW) merged[merged.length - 1] = last + ' ' + c;
+        else merged.push(c);
+      });
+      merged.forEach((c, ci) => {
+        const parts = chunkWords(wordsOf(c));
+        parts.forEach((p, pi) => {
+          const lastPart = pi === parts.length - 1, lastClause = ci === merged.length - 1;
+          const txt = cleanPhrase(p.join(' ')); if (!txt) return;
+          out.push({text: txt, syl: sylOf(txt), st: !lastPart ? 0 : !lastClause ? 1 : 2});
+        });
+      });
+      if (si === sentences.length - 1 && out.length) out[out.length - 1].st = 3;
+    });
+    return out;
+  }
+  function parseSubTexts(raw) { // 7 textos: con «1) … 2) …», o un párrafo por audio, o una línea por audio
+    const s = String(raw || '').replace(/\r/g, '').trim();
+    if (!s) return [];
+    const re = /(?:^|\n)[ \t]*([1-7])[ \t]*[)\.\-–:][ \t]*/g, marks = []; let m;
+    while ((m = re.exec(s))) marks.push({n: parseInt(m[1], 10), at: m.index, end: m.index + m[0].length});
+    if (marks.length >= 2 && marks.every((x, i) => x.n === i + 1)) {
+      return marks.map((x, i) => s.slice(x.end, i + 1 < marks.length ? marks[i + 1].at : s.length).replace(/\s+/g, ' ').trim());
+    }
+    let parts = s.split(/\n[ \t]*\n+/).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    if (parts.length !== COUNT) { const lines = s.split('\n').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean); if (lines.length === COUNT) parts = lines; }
+    return parts;
+  }
+
+  function voiceInfo(aud) { // cuándo habla de verdad el audio y dónde hace pausas (energía cada 10 ms)
+    if (aud._vi) return aud._vi;
+    const buf = aud.buf, sr = buf.sampleRate, nch = buf.numberOfChannels, hop = Math.max(1, Math.round(sr * 0.01));
+    const n = Math.floor(buf.length / hop), raw = new Float32Array(n), chs = [];
+    for (let c = 0; c < nch; c++) chs.push(buf.getChannelData(c));
+    for (let i = 0; i < n; i++) {
+      let s = 0;
+      for (let c = 0; c < nch; c++) { const d = chs[c]; for (let j = i * hop, e = j + hop; j < e; j++) s += d[j] * d[j]; }
+      raw[i] = Math.sqrt(s / (hop * nch));
+    }
+    const env = new Float32Array(n); let peak = 0; // suavizado de 3 fotogramas
+    for (let i = 0; i < n; i++) { env[i] = ((raw[i - 1] || 0) + raw[i] + (raw[i + 1] || 0)) / 3; if (env[i] > peak) peak = env[i]; }
+    const dur = buf.duration, th = peak * 0.08, hs = hop / sr;
+    let a = -1, b = -1;
+    if (peak > 1e-4) for (let i = 0; i < n; i++) if (env[i] >= th) { if (a < 0) a = i; b = i; }
+    if (a < 0) return (aud._vi = {vs: 0, ve: dur, pauses: [], ok: false});
+    const pauses = []; let i = a;
+    while (i <= b) {
+      if (env[i] >= th) { i++; continue; }
+      let j = i; while (j <= b && env[j] < th) j++;
+      if ((j - i) * hs >= 0.15) pauses.push({s: i * hs, e: j * hs});
+      i = j;
+    }
+    return (aud._vi = {vs: a * hs, ve: Math.min(dur, (b + 1) * hs), pauses, ok: true});
+  }
+  function alignPhrases(phr, vi) { // → {start: [segundos de inicio de cada frase], anchors: n pausas usadas}
+    const n = phr.length, span = Math.max(0.05, vi.ve - vi.vs), cum = []; let c = 0;
+    phr.forEach((p) => { c += p.syl; cum.push(c); });
+    const tot = c || 1, start = new Array(n).fill(0);
+    const B = []; for (let i = 0; i < n - 1; i++) if (phr[i].st >= 1) B.push({i, te: vi.vs + cum[i] / tot * span, st: phr[i].st});
+    const P = vi.pauses, nb = B.length, np = P.length, tol = Math.max(0.35, 0.2 * span);
+    const skipB = (st) => (st >= 2 ? 0.8 : 0.3), skipP = 0.05, INF = 1e9;
+    const dp = [], mv = [];
+    for (let i = 0; i <= nb; i++) { dp.push(new Array(np + 1).fill(INF)); mv.push(new Array(np + 1).fill(0)); }
+    dp[0][0] = 0;
+    for (let i = 0; i <= nb; i++) for (let j = 0; j <= np; j++) {
+      if (i === 0 && j === 0) continue;
+      let best = INF, m = 0;
+      if (i > 0 && dp[i - 1][j] + skipB(B[i - 1].st) < best) { best = dp[i - 1][j] + skipB(B[i - 1].st); m = 1; }
+      if (j > 0 && dp[i][j - 1] + skipP < best) { best = dp[i][j - 1] + skipP; m = 2; }
+      if (i > 0 && j > 0) { const d = Math.abs(B[i - 1].te - (P[j - 1].s + P[j - 1].e) / 2); if (d <= tol && dp[i - 1][j - 1] + d < best) { best = dp[i - 1][j - 1] + d; m = 3; } }
+      dp[i][j] = best; mv[i][j] = m;
+    }
+    const anchors = []; { let i = nb, j = np; while (i > 0 || j > 0) { const m = mv[i][j]; if (m === 3) { anchors.push({i: B[i - 1].i, p: j - 1}); i--; j--; } else if (m === 1) i--; else j--; } }
+    anchors.reverse();
+    let a = 0, t0 = vi.vs;
+    anchors.concat([{i: n - 1, end: true}]).forEach((an) => {
+      const t1 = an.end ? vi.ve : P[an.p].s;
+      let sy = 0; for (let k = a; k <= an.i; k++) sy += phr[k].syl;
+      let acc = 0; for (let k = a; k <= an.i; k++) { start[k] = t0 + acc / (sy || 1) * Math.max(0.05, t1 - t0); acc += phr[k].syl; }
+      if (!an.end) { t0 = P[an.p].e; a = an.i + 1; }
+    });
+    for (let k = 0; k < n; k++) { start[k] = Math.max(0, start[k] - SUB_LEAD); if (k && start[k] < start[k - 1] + 0.05) start[k] = start[k - 1] + 0.05; }
+    return {start, anchors: anchors.length};
+  }
+
+  function readSubs() {
+    const sb = S.sub;
+    sb.on = !!$('subOn').checked;
+    sb.pos = num('subPos', SUB_DEF.pos, 60, 90);
+    sb.size = num('subSize', SUB_DEF.size, 3.5, 9);
+    sb.texts = parseSubTexts($('subText').value);
+  }
+  function subProblem() {
+    const sb = S.sub;
+    if (!sb.on) return '';
+    if (sb.texts.length !== COUNT || sb.texts.some((x) => !x)) return 'Los subtítulos están encendidos, pero no encuentro los 7 textos (hay ' + sb.texts.length + '). Pégalos en «Subtítulos» o apágalos.';
+    return '';
+  }
+  function computeSubs() {
+    const sb = S.sub; sb.entries = []; sb.phrases = []; sb.info = []; sb.warn = '';
+    if (!S.tl || sb.texts.length !== COUNT || sb.texts.some((x) => !x)) return;
+    const per = [];
+    S.tl.items.forEach((it, k) => {
+      const phr = splitPhrases(sb.texts[k]), vi = voiceInfo(it.aud);
+      per.push({k, phr, vi, syl: phr.reduce((s, p) => s + p.syl, 0)});
+    });
+    const totSyl = per.reduce((s, x) => s + x.syl, 0), totVoice = per.reduce((s, x) => s + (x.vi.ve - x.vi.vs), 0), rate = totSyl / Math.max(0.1, totVoice), odd = [];
+    per.forEach((x) => {
+      const it = S.tl.items[x.k], r = x.syl / Math.max(0.1, x.vi.ve - x.vi.vs);
+      if (r < rate * 0.6 || r > rate * 1.6) odd.push(x.k + 1);
+      const al = alignPhrases(x.phr, x.vi), list = [];
+      x.phr.forEach((p, i) => {
+        const t0 = it.start + al.start[i];
+        const t1 = i + 1 < x.phr.length ? it.start + al.start[i + 1] : Math.min(it.end, it.start + x.vi.ve + SUB_HOLD);
+        const e = {k: x.k, text: p.text, t0, t1: Math.max(t1, t0 + 0.12)};
+        sb.entries.push(e); list.push(e);
+      });
+      sb.phrases.push(list);
+      sb.info.push('Audio ' + (x.k + 1) + ': ' + x.phr.length + ' frases · voz ' + x.vi.vs.toFixed(2) + '–' + x.vi.ve.toFixed(2) + ' s · pausas ' + x.vi.pauses.length + ' · ancladas ' + al.anchors + (x.vi.ok ? '' : ' · (no pude medir la voz; reparto parejo)'));
+    });
+    if (odd.length) sb.warn = 'Ojo: el texto ' + odd.join(', ') + ' no parece ir con su audio (la velocidad de habla no cuadra). Revisa que estén en el mismo orden.';
+  }
+  function subAt(t) { const e = S.sub.entries; for (let i = 0; i < e.length; i++) if (t >= e[i].t0 && t < e[i].t1) return e[i]; return null; }
+  function wrapSub(ctx, text, maxW) { // → líneas (máx. 2) que caben en maxW con la fuente ya puesta; null si no caben
+    if (ctx.measureText(text).width <= maxW) return [text];
+    const w = wordsOf(text); let best = null, bw = 1e9;
+    for (let i = 1; i < w.length; i++) {
+      const a = w.slice(0, i).join(' '), b = w.slice(i).join(' '), m = Math.max(ctx.measureText(a).width, ctx.measureText(b).width);
+      if (m < bw) { bw = m; best = [a, b]; }
+    }
+    return best && bw <= maxW ? best : null;
+  }
+  function drawSubText(ctx, w, h, text) {
+    const sb = S.sub, maxW = w * 0.86;
+    let size = Math.round(w * sb.size / 100), lines = null;
+    const face = (px) => '800 ' + px + 'px Roboto, "Helvetica Neue", Arial, sans-serif';
+    for (let tries = 0; tries < 14; tries++) {
+      ctx.font = face(size); lines = wrapSub(ctx, text, maxW);
+      if (lines) break;
+      size = Math.max(10, Math.floor(size * 0.92));
+    }
+    if (!lines) lines = [text];
+    const lh = size * 1.18, cy = h * sb.pos / 100, y0 = cy - (lines.length - 1) * lh / 2;
+    ctx.save();
+    ctx.font = face(size); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+    ctx.lineWidth = size * 0.16; ctx.strokeStyle = '#000'; ctx.fillStyle = '#fff';
+    lines.forEach((ln, i) => { const y = y0 + i * lh; ctx.strokeText(ln, w / 2, y); ctx.fillText(ln, w / 2, y); });
+    ctx.restore();
+  }
+  function drawSubs(ctx, w, h, t, force) {
+    if (!(S.sub.on || force)) return;
+    const e = subAt(t); if (e) drawSubText(ctx, w, h, e.text);
+  }
+  function refreshSubUI() {
+    const sb = S.sub, nTexts = sb.texts.length, nPhr = sb.entries.length;
+    let msg, cls = '';
+    if (!nTexts) msg = 'Aún no hay textos. Si vienes de Estudio, los trae solos; si no, pégalos aquí.';
+    else if (nTexts !== COUNT) { msg = 'Detecté ' + nTexts + ' ' + plural(nTexts, 'texto', 'textos') + ' y necesito 7 (uno por audio).'; cls = 'warn'; }
+    else if (!S.tl) { msg = 'Detecté los 7 textos. Faltan los pares de imágenes y audios para medir la voz.'; }
+    else { msg = '✔ Detecté 7 textos · ' + nPhr + ' frases.' + (sb.on ? ' Los subtítulos se pondrán en el video.' : ' Siguen apagados: el video saldrá sin subtítulos.'); }
+    if (sb.warn) { msg += ' ' + sb.warn; cls = 'warn'; }
+    const sp = subProblem(); if (sp) { msg = '⚠ ' + sp; cls = 'warn'; }
+    setStatus('subStatus', msg, cls);
+    const box = $('subList'); box.textContent = '';
+    sb.phrases.forEach((list, k) => {
+      const d = el('div', 'note'); d.textContent = (k + 1) + ' · ' + list.map((e) => e.text).join('  |  ');
+      box.appendChild(d);
+    });
+    drawSubPreview();
+    SUB_IDS.forEach((id) => { $(id).disabled = locked(); });
+  }
+  function drawSubPreview() {
+    const cv = $('subPrev'), g = cv.getContext('2d'), w = cv.width, h = cv.height, sb = S.sub;
+    const k = clamp(parseInt($('subPrevSel').value, 10) || 0, 0, COUNT - 1);
+    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+    const list = sb.phrases[k] || [];
+    if (S.tl && list.length) { // la frase más larga de ese audio, a la mitad de su tiempo en pantalla
+      const e = list.reduce((a, b) => (b.text.length > a.text.length ? b : a));
+      const t = (e.t0 + e.t1) / 2, i = imageAt(t);
+      paintImage(g, w, h, S.tl.items[i].img, 1);
+      drawSubText(g, w, h, e.text);
+      return;
+    }
+    const im = byId('img', S.imgAt[k]) || byId('img', S.imgAt[0]);
+    if (im && im.bmp) paintImage(g, w, h, im, 1);
+    drawSubText(g, w, h, 'Así se verán los subtítulos');
+  }
+  function onSubChange(ev) {
+    readSettings(); saveSettings();
+    if (ev && ev.type === 'input') { if (S.tl) computeSubs(); refreshSubUI(); refreshCreate(); return; }
+    afterChange();
+  }
+
   // ---------- línea de tiempo ----------
   function computeTimeline() {
     readSettings();
@@ -659,6 +941,7 @@ summary{padding:13px 0}
       items.push({img, aud, start: t, end: t + dur}); t += dur;
     }
     S.tl = {items, events: items.map((it) => ({buf: it.aud.buf, start: it.start})), total: t, frames: Math.max(1, Math.ceil(t * FPS - 1e-6))};
+    computeSubs();
   }
   function imageAt(t) { const it = S.tl.items; for (let i = 0; i < it.length; i++) if (t < it[i].end) return i; return it.length - 1; }
   function ease(p) { return S.curve === 'lineal' ? p : (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2); }
@@ -677,6 +960,7 @@ summary{padding:13px 0}
     if (!S.tl) return;
     const i = imageAt(t), it = S.tl.items[i];
     paintImage(ctx, w, h, it.img, zoomAt(i, t));
+    drawSubs(ctx, w, h, t);
   }
   function paintImage(ctx, w, h, im, z) { // una imagen con su zoom z (1 = 100 %), ya sobre fondo negro
     const bmp = im.bmp;
@@ -783,7 +1067,7 @@ summary{padding:13px 0}
     $('spareBox').hidden = n === 0;
   }
   function afterChange() {
-    S.tl = null;
+    S.tl = null; S.sub.entries = []; S.sub.phrases = []; S.sub.info = []; S.sub.warn = '';
     const p = problems();
     $('cnt').textContent = (S.imgs.length || S.auds.length) ? '(' + S.imgs.length + ' ' + plural(S.imgs.length, 'imagen', 'imágenes') + ', ' + S.auds.length + ' ' + plural(S.auds.length, 'audio', 'audios') + ')' : '';
     $('confirmBox').hidden = !hasFlags();
@@ -794,8 +1078,10 @@ summary{padding:13px 0}
       computeTimeline();
       setStatus('pairsStatus', '✔ Los 7 pares están completos. El video durará ' + fmt(S.tl.total) + '.' + (p.warn.length ? ' Ojo: ' + p.warn.length + ' ' + plural(p.warn.length, 'imagen no es', 'imágenes no son') + ' 9:16.' : ''), 'good');
     }
-    setStatus('status2', p.block.length ? 'Falta cargar imágenes y audios.' : 'Listo para crear el video.');
-    renderPairs(); renderSpare(); refreshCreate(); refreshCover();
+    if (p.block.length) setStatus('status2', 'Falta cargar imágenes y audios.');
+    else if (subProblem()) setStatus('status2', '⚠ ' + subProblem(), 'warn');
+    else setStatus('status2', 'Listo para crear el video.');
+    renderPairs(); renderSpare(); refreshCreate(); refreshCover(); refreshSubUI();
   }
 
   // ---------- empaquetador MP4 mínimo ----------
@@ -990,13 +1276,14 @@ summary{padding:13px 0}
       });
       venc.configure(vcfg);
       const N = S.tl.frames, tv0 = performance.now();
+      let afterPause = false;
       for (let n = 0; n < N; n++) {
         if (S.cancel) throw new Cancelled(); if (fail) throw fail;
-        if (document.hidden) await waitVisible(n, N, onProgress);
+        if (document.hidden) { await waitVisible(n, N, onProgress); await settleAfterPause(venc, () => fail); afterPause = true; }
         if (S.cancel) throw new Cancelled();
         drawFrame(ctx, W, H, n / FPS);
         const vf = new VideoFrame(canvas, {timestamp: Math.round(n * 1e6 / FPS), duration: Math.round(1e6 / FPS)});
-        venc.encode(vf, {keyFrame: n % FPS === 0}); vf.close();
+        venc.encode(vf, {keyFrame: afterPause || n % FPS === 0}); vf.close(); afterPause = false;
         await drain(venc, 8, 'video', () => fail);
         if (n % 5 === 0) {
           const eta = n > 30 ? Math.round((performance.now() - tv0) / n * (N - n) / 1000) : null;
@@ -1157,7 +1444,9 @@ summary{padding:13px 0}
     readSettings(); syncZoomInputs(); computeTimeline(); saveSettings();
     const pr = problems();
     if (!S.tl || pr.block.length) { setStatus('status2', 'Revisa los pares. ' + pr.block.join(' '), 'warn'); return; }
-    S.cancel = false; S.busy = true; applyLocks(); $('result').hidden = true; setProgress(0, 'Empezando…');
+    const sp = subProblem(); if (sp) { setStatus('status2', sp, 'warn'); return; }
+    S.sub.used = S.sub.on && S.sub.entries.length > 0; log('Subtítulos: ' + (S.sub.used ? 'encendidos (' + S.sub.entries.length + ' frases)' : 'apagados'));
+    S.lastHidden = false; S.cancel = false; S.busy = true; applyLocks(); $('result').hidden = true; setProgress(0, 'Empezando…');
     const t0 = performance.now();
     let wasHidden = false; const onVisBusy = () => { if (document.hidden) { wasHidden = true; log('Pantalla oculta durante el trabajo'); } else if (navigator.wakeLock) { navigator.wakeLock.request('screen').then((w) => { if (S.busy && !document.hidden) wakeLock = w; else { try { w.release(); } catch (e) { /* nada */ } } }).catch(() => { /* nada */ }); } };
     document.addEventListener('visibilitychange', onVisBusy);
@@ -1186,7 +1475,8 @@ summary{padding:13px 0}
           res = await exportRealtime(setProgress);
         }
       }
-      if (wasHidden) note += (note ? ' ' : '') + 'Saliste de la pantalla mientras trabajaba: pausé y seguí al volver. Si el video sale raro, repítelo sin salir.';
+      S.lastHidden = wasHidden;
+      if (wasHidden) note += (note ? ' ' : '') + 'Saliste de la pantalla mientras trabajaba: pausé y seguí al volver. Si el video sale raro o no se reproduce, repítelo sin salir.';
       const secs = ((performance.now() - t0) / 1000).toFixed(0);
       log('Listo: ' + res.method + ', ' + (res.blob.size / 1048576).toFixed(1) + ' MB, ' + secs + ' s de trabajo. ' + res.detail);
       showResult(res, note);
@@ -1204,12 +1494,13 @@ summary{padding:13px 0}
   function showResult(res, note) {
     if (S.outUrl) URL.revokeObjectURL(S.outUrl);
     S.outBlob = res.blob; S.outUrl = URL.createObjectURL(res.blob);
-    S.outName = 'video_boxeo_grupo' + S.group + '.' + res.ext;
+    S.outName = 'video_boxeo_grupo' + S.group + (S.sub.used ? '_subs' : '') + '.' + res.ext;
     try { localStorage.setItem(LAST_KEY, S.group); } catch (e) { /* nada */ } S.lastGroup = S.group; renderGroupHint();
     const v = $('outVideo'); v.src = S.outUrl;
     const info = $('outInfo'); info.textContent = '';
     const lines = [res.method + ' · ' + (res.blob.size / 1048576).toFixed(1) + ' MB'];
     if (note) lines.push(note);
+    if (S.sub.used) lines.push('Lleva subtítulos por frase (' + S.sub.entries.length + ' frases). La sincronía es aproximada: míralo completo antes de subirlo.');
     if (res.ext === 'webm') lines.push('Ojo: salió en WebM, no MP4. Algunas apps de edición o redes pueden no aceptarlo; si pasa, avísale a Claude para buscar otra salida.');
     else if (res.method.startsWith('Grabación')) lines.push((res.odd ? 'Ojo: el MP4 salió con códecs poco comunes (no H.264 + AAC), así que quizá alguna red no lo acepte. ' : '') + 'Este MP4 lo hizo Chrome grabando en vivo y puede venir «fragmentado» (sin duración en el encabezado). Si alguna red o VN lo rechaza, avísale a Claude.');
     if (res.method.startsWith('Grabación')) lines.push('Al grabarse en vivo, el audio puede quedar desfasado unas décimas de segundo: revísalo antes de subirlo.');
@@ -1220,7 +1511,7 @@ summary{padding:13px 0}
       log('Duración leída por <video>: ' + v.duration + ' s; tamaño ' + v.videoWidth + '×' + v.videoHeight);
       if (Number.isFinite(v.duration) && Math.abs(v.duration - S.tl.total) > 0.6) dur.textContent += ' ⚠ No coincide con lo esperado: no lo subas, créalo otra vez.';
     };
-    v.onerror = () => { dur.textContent = 'Este navegador no puede reproducir el archivo aquí (aun así se puede descargar).'; log('<video> no pudo reproducir el resultado' + (v.error ? ' (código ' + v.error.code + (v.error.message ? ': ' + v.error.message : '') + ')' : '')); };
+    v.onerror = () => { dur.textContent = S.lastHidden ? '⚠ El video se dañó: saliste de la pantalla mientras se creaba. No lo subas; créalo otra vez sin salir de Animar.' : '⚠ Este navegador no pudo reproducir el archivo. Puede estar dañado: míralo completo antes de subirlo o créalo otra vez.'; log('<video> no pudo reproducir el resultado' + (v.error ? ' (código ' + v.error.code + (v.error.message ? ': ' + v.error.message : '') + ')' : '')); };
     let nev = 0; // se anota qué hace el reproductor para saber dónde se detiene (máximo 40 avisos)
     const ev = (name) => () => { if (++nev > 40) return; log('<video> ' + name + ' en ' + v.currentTime.toFixed(2) + ' s (estado ' + v.readyState + ', red ' + v.networkState + (v.paused ? ', en pausa' : '') + ')'); };
     v.onpause = ev('pausa'); v.onwaiting = ev('espera datos'); v.onstalled = ev('se atoró'); v.onended = ev('terminó'); v.onplaying = ev('reproduciendo');
@@ -1240,6 +1531,8 @@ summary{padding:13px 0}
     }
     const sp = []; ['img', 'aud'].forEach((kind) => { const at = kindAt(kind); kindList(kind).forEach((it) => { if (at.indexOf(it.id) < 0) sp.push(it.name); }); });
     L.push('Sobran: ' + (sp.join(' | ') || 'ninguno'));
+    L.push('Subtítulos: ' + (S.sub.on ? 'encendidos' : 'apagados') + ', altura ' + S.sub.pos + ' %, tamaño ' + S.sub.size + ' %, textos ' + S.sub.texts.length + ', frases ' + S.sub.entries.length);
+    S.sub.info.forEach((x) => L.push('  ' + x));
     L.push('Duración total: ' + (S.tl ? S.tl.total.toFixed(2) + ' s, ' + S.tl.frames + ' fotogramas' : '—'), '--- registro ---');
     return L.concat(S.diag).join('\n');
   }
@@ -1286,6 +1579,9 @@ summary{padding:13px 0}
   };
   const onSettingChange = () => { readSettings(); syncZoomInputs(); saveSettings(); afterChange(); };
   SETTING_IDS.forEach((id) => { $(id).addEventListener('change', onSettingChange); });
+  ['subOn', 'subPos', 'subSize'].forEach((id) => { $(id).addEventListener('change', onSubChange); });
+  $('subText').addEventListener('input', onSubChange); $('subText').addEventListener('change', onSubChange);
+  $('subPrevSel').addEventListener('change', drawSubPreview);
   document.querySelectorAll('input[name=group]').forEach((r) => { r.addEventListener('change', onSettingChange); });
   window.addEventListener('pagehide', () => { stopOne(); if (S.outUrl) { try { URL.revokeObjectURL(S.outUrl); } catch (e) { /* nada */ } } });
 
@@ -1301,6 +1597,8 @@ summary{padding:13px 0}
     catch (e) { log('Borrar lo enviado: ' + errText(e)); setStatus('stFiles', '⚠ No pude borrarlo: ' + errText(e), 'error'); }
     refreshEnv();
   };
+  $('subOn').checked = false; // los subtítulos siempre arrancan apagados (Chrome a veces recuerda casillas al recargar)
+  NAMES.forEach((nm, k) => { const o = document.createElement('option'); o.value = String(k); o.textContent = (k + 1) + ' · ' + nm; $('subPrevSel').appendChild(o); });
   restoreSettings(); readSettings(); syncZoomInputs(); renderGroupHint(); afterChange();
   (function embedHint() {
     let emb = false;
@@ -1310,7 +1608,7 @@ summary{padding:13px 0}
   $('covShare').hidden = !coverShareOk();
   refreshEnv();
   if (new URLSearchParams(location.search).get('desde') === 'estudio') loadEnvio();
-  if (TEST) window.__ANIMAR_TEST__ = {coverCanvas, coverBlob, refreshCover, loadEnvio, refreshEnv, envRead, clearLoaded, S, placeBatch, numOf, keyOf, kindOf, computeTimeline, zoomAt, imageAt, drawFrame, buildMp4, readSettings, readZip, problems, assignManual, afterChange, diagText, makeImage, makeAudio};
+  if (TEST) window.__ANIMAR_TEST__ = {splitPhrases, parseSubTexts, syl, voiceInfo, alignPhrases, computeSubs, subAt, drawSubText, drawSubs, subProblem, refreshSubUI, coverCanvas, coverBlob, refreshCover, loadEnvio, refreshEnv, envRead, clearLoaded, S, placeBatch, numOf, keyOf, kindOf, computeTimeline, zoomAt, imageAt, drawFrame, buildMp4, readSettings, readZip, problems, assignManual, afterChange, diagText, makeImage, makeAudio};
 })();
 </script>
 </body>
