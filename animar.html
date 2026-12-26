@@ -148,7 +148,7 @@ summary{padding:13px 0}
     <div id="subStatus" class="status" role="status" aria-live="polite">Aún no hay textos. Si vienes de Estudio, los trae solos; si no, pégalos aquí.</div>
     <p class="note">Sirve «1) … 2) …», o un párrafo por audio. Cada frase lleva de 2 a 5 palabras, en blanco con contorno negro. La sincronía es aproximada: la calculo con las pausas de la voz, no con cada palabra.</p>
     <div class="row2">
-      <div class="field"><label for="subPos">Altura (% de la pantalla)</label><input id="subPos" type="number" inputmode="decimal" min="60" max="90" step="1" value="79"></div>
+      <div class="field"><label for="subPos">Altura (% de la pantalla)</label><input id="subPos" type="number" inputmode="decimal" min="45" max="90" step="1" value="60"></div>
       <div class="field"><label for="subSize">Tamaño (% del ancho)</label><input id="subSize" type="number" inputmode="decimal" min="3.5" max="9" step="0.1" value="5.8"></div>
     </div>
     <div class="field"><label for="subPrevSel">Vista previa del audio</label><select id="subPrevSel"></select></div>
@@ -196,12 +196,12 @@ summary{padding:13px 0}
       <p class="note">Facebook: no verifiqué cómo se cambia. Las redes cambian sus menús; si algo no coincide, dime qué ves.</p>
     </details>
   </section>
-  <footer>Animar v1.4.1. Todo se procesa en este navegador; no se sube nada. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y los audios cargados viven solo en la memoria de esta página: si Chrome la recarga, vuelve a cargarlos.</footer>
+  <footer>Animar v1.5. Todo se procesa en este navegador; no se sube nada. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y los audios cargados viven solo en la memoria de esta página: si Chrome la recarga, vuelve a cargarlos.</footer>
 </main>
 <script>
 (() => {
   'use strict';
-  const VERSION = 'Animar v1.4.1';
+  const VERSION = 'Animar v1.5';
   const COUNT = 7, FPS = 30, MAXPIX = 5e6, MAXKEEP = 28;
   const NAMES = ['Gancho', 'Qué es', 'Paso 1', 'Paso 2', 'Paso 3', 'Error', 'Cierre'];
   const ZEND = [108, 104, 105, 105, 105, 106, 100]; // zoom final por imagen (tu guía); todos empiezan en 100 %
@@ -653,10 +653,42 @@ summary{padding:13px 0}
   function coverShareOk() { try { return !!(navigator.canShare && navigator.canShare({files: [new File([new Blob(['x'], {type: 'image/jpeg'})], 'portada.jpg', {type: 'image/jpeg'})]})); } catch (e) { return false; } }
 
   // ---------- si sales de la pantalla mientras se crea, se pausa y sigue al volver ----------
+  function badVideo(msg) { const e = new Error(msg); e.badVideo = true; return e; } // el codificador dio algo dudoso: no se usa ese resultado
   async function settleAfterPause(enc, getFail) { // al volver de una pausa: vaciar el codificador; el siguiente fotograma va como clave
-    try { await withTimeout(enc.flush(), 20000, 'video'); } catch (e) { log('Después de la pausa no pude vaciar el codificador: ' + errText(e)); }
+    const f0 = getFail(); if (f0) throw f0;
+    if (enc.state !== 'configured') throw badVideo('El codificador dejó de estar listo mientras estabas fuera de la pantalla.');
+    try { await withTimeout(enc.flush(), 20000, 'video'); }
+    catch (e) { throw badVideo('Al volver no pude vaciar el codificador (' + errText(e) + ').'); }
     const f = getFail(); if (f) throw f;
+    if (enc.state !== 'configured') throw badVideo('El codificador dejó de estar listo después de la pausa.');
     log('Seguí con un fotograma clave nuevo');
+  }
+  async function verifyVideoDecode(vcfg, desc, samples, onProgress) { // decodifica todos los fotogramas otra vez para ver que Chrome los acepte
+    if (typeof VideoDecoder !== 'function' || typeof EncodedVideoChunk !== 'function') return {ok: false, why: 'este Chrome no trae VideoDecoder'};
+    const cfg = {codec: vcfg.codec, description: desc, codedWidth: vcfg.width, codedHeight: vcfg.height};
+    try { const sup = await VideoDecoder.isConfigSupported(cfg); if (!sup || !sup.supported) return {ok: false, why: 'este Chrome no decodifica este H.264 aquí'}; }
+    catch (e) { return {ok: false, why: errText(e)}; }
+    let dec = null, err = null, outs = 0, slow = false; const t0 = performance.now(), LIM = 120000;
+    try {
+      dec = new VideoDecoder({output: (fr) => { outs++; try { fr.close(); } catch (e) { /* nada */ } }, error: (e) => { err = e; }});
+      dec.configure(cfg);
+      for (let i = 0; i < samples.length && !err && !slow; i++) {
+        if (S.cancel) throw new Cancelled();
+        const s = samples[i];
+        dec.decode(new EncodedVideoChunk({type: s.key ? 'key' : 'delta', timestamp: s.pts, data: s.data}));
+        while (!err && dec.decodeQueueSize > 6) { await sleep(4); if (performance.now() - t0 > LIM) { slow = true; break; } }
+        if (i % 30 === 0) { onProgress(0.985 + 0.012 * i / samples.length, 'Revisando que el video se pueda ver: ' + Math.round(100 * i / samples.length) + ' %'); await sleep(0); }
+        if (performance.now() - t0 > LIM) slow = true;
+      }
+      if (!err && !slow) {
+        let timer; const guard = new Promise((res) => { timer = setTimeout(() => { slow = true; res(); }, 60000); });
+        try { await Promise.race([dec.flush(), guard]); } catch (e) { if (!err) err = e; } finally { clearTimeout(timer); }
+      }
+    } catch (e) { if (e instanceof Cancelled) throw e; if (!err) err = e; }
+    finally { try { if (dec && dec.state !== 'closed') dec.close(); } catch (e) { /* nada */ } }
+    if (err) return {ok: false, bad: true, why: 'Chrome no pudo decodificar el video hacia el fotograma ' + Math.min(outs + 1, samples.length) + ' de ' + samples.length + ' (' + errText(err) + ')'};
+    if (slow) return {ok: false, why: 'la revisión tardó demasiado en este cel'};
+    return {ok: true, count: outs, total: samples.length, ms: Math.round(performance.now() - t0)};
   }
   function waitVisible(n, N, onProgress) {
     log('En pausa: saliste de la pantalla (fotograma ' + n + ' de ' + N + ')');
@@ -682,7 +714,7 @@ summary{padding:13px 0}
 
   // ---------- subtítulos por frase (opcional; apagados por defecto) ----------
   const SUB_IDS = ['subOn', 'subText', 'subPos', 'subSize', 'subPrevSel'];
-  const SUB_DEF = {pos: 79, size: 5.8};
+  const SUB_DEF = {pos: 60, size: 5.8};
   const SUB_LEAD = 0.06, SUB_HOLD = 0.35, SUB_MAXW = 5; // adelanto al aparecer, cuánto sigue la última frase, palabras por frase
   const WEAK = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'al', 'y', 'e', 'a', 'en', 'con', 'que', 'por', 'para', 'un', 'una', 'unos', 'unas', 'se', 'su', 'sus', 'tu', 'tus', 'mi', 'mis', 'o', 'u', 'ni', 'no', 'lo', 'le', 'les', 'me', 'te', 'sin', 'sobre', 'como', 'si']);
   S.sub = {on: false, texts: [], pos: SUB_DEF.pos, size: SUB_DEF.size, entries: [], phrases: [], info: [], warn: '', used: false};
@@ -825,7 +857,7 @@ summary{padding:13px 0}
   function readSubs() {
     const sb = S.sub;
     sb.on = !!$('subOn').checked;
-    sb.pos = num('subPos', SUB_DEF.pos, 60, 90);
+    sb.pos = num('subPos', SUB_DEF.pos, 45, 90);
     sb.size = num('subSize', SUB_DEF.size, 3.5, 9);
     sb.texts = parseSubTexts($('subText').value);
   }
@@ -1269,7 +1301,11 @@ summary{padding:13px 0}
       venc = new VideoEncoder({
         output: (chunk, meta) => {
           const d = new Uint8Array(chunk.byteLength); chunk.copyTo(d);
-          if (!vdesc && meta && meta.decoderConfig && meta.decoderConfig.description) vdesc = toU8(meta.decoderConfig.description);
+          if (meta && meta.decoderConfig && meta.decoderConfig.description) {
+            const nd = toU8(meta.decoderConfig.description);
+            if (!vdesc) vdesc = nd;
+            else if (!fail && (nd.length !== vdesc.length || nd.some((v, i) => v !== vdesc[i]))) fail = badVideo('Cambió la configuración del video mientras se creaba.');
+          }
           vout.push({data: d, pts: chunk.timestamp, key: chunk.type === 'key'});
         },
         error: (e) => { fail = e; }
@@ -1279,7 +1315,7 @@ summary{padding:13px 0}
       let afterPause = false;
       for (let n = 0; n < N; n++) {
         if (S.cancel) throw new Cancelled(); if (fail) throw fail;
-        if (document.hidden) { await waitVisible(n, N, onProgress); await settleAfterPause(venc, () => fail); afterPause = true; }
+        if (document.hidden) { S.hiddenSeen = true; await waitVisible(n, N, onProgress); } if (S.hiddenSeen) { S.hiddenSeen = false; await settleAfterPause(venc, () => fail); afterPause = true; }
         if (S.cancel) throw new Cancelled();
         drawFrame(ctx, W, H, n / FPS);
         const vf = new VideoFrame(canvas, {timestamp: Math.round(n * 1e6 / FPS), duration: Math.round(1e6 / FPS)});
@@ -1295,13 +1331,21 @@ summary{padding:13px 0}
       await withTimeout(venc.flush(), 60000, 'video'); if (S.cancel) throw new Cancelled(); if (fail) throw fail;
       if (!vdesc) throw new Error('El codificador de video no entregó su configuración (avcC).');
       if (vdesc[0] !== 1) throw new Error('El video salió en un formato que no sé empaquetar.');
-      if (vout.length !== N) log('Aviso: se esperaban ' + N + ' fotogramas y salieron ' + vout.length);
-      if (vout.length < N * 0.9 || vout[vout.length - 1].pts < (N - 1) * 1e6 / FPS - 1e6) throw new Error('El video salió incompleto: ' + vout.length + ' de ' + N + ' fotogramas.');
-      if (!vout[0].key) throw new Error('El primer fotograma no es clave.');
+      if (vout.length !== N) throw badVideo('El video salió incompleto: ' + vout.length + ' de ' + N + ' fotogramas.');
+      for (let i = 0; i < vout.length; i++) {
+        const want = Math.round(i * 1e6 / FPS), got = vout[i].pts - vout[0].pts;
+        if (Math.abs(got - want) > 5000) throw badVideo('Los tiempos del fotograma ' + (i + 1) + ' no salieron en orden (' + got + ' en vez de ' + want + ').');
+      }
+      if (!vout[0].key) throw badVideo('El primer fotograma no es clave.');
+      try { if (venc.state !== 'closed') venc.close(); } catch (e) { /* nada */ }
+      onProgress(0.985, 'Revisando que el video se pueda ver…');
+      const chk = await verifyVideoDecode(vcfg, vdesc, vout, onProgress);
+      if (chk.bad) throw badVideo('El video salió dañado: ' + chk.why + '.');
+      log('Revisión del video: ' + (chk.ok ? 'bien, ' + chk.count + ' de ' + chk.total + ' fotogramas decodificados en ' + chk.ms + ' ms' : 'no pude hacerla (' + chk.why + ')'));
       const detail = vout.length + ' fotogramas, ' + aout.length + ' bloques de audio';
       const blob = buildMp4({W, H, fps: FPS, video: {desc: vdesc, samples: vout}, audio: {entry: aentry, rate: kind === 'opus' ? 48000 : rate, samples: aout}});
       vout.length = 0; aout.length = 0; // liberar memoria cuanto antes
-      return {blob, ext: 'mp4', audioKind: kind, method: 'MP4 directo (H.264 + ' + label + ')', detail};
+      return {blob, ext: 'mp4', audioKind: kind, method: 'MP4 directo (H.264 + ' + label + ')', detail, check: chk};
     } finally {
       try { if (venc && venc.state !== 'closed') venc.close(); } catch (e) { /* nada */ }
       try { if (aenc && aenc.state !== 'closed') aenc.close(); } catch (e) { /* nada */ }
@@ -1438,6 +1482,15 @@ summary{padding:13px 0}
   // ---------- crear ----------
   let wakeLock = null;
   function setProgress(p, msg) { $('bar').style.width = Math.round(clamp(p, 0, 1) * 100) + '%'; if (msg) setStatus('status2', msg); }
+  async function tryMp4(kind) { // si el video sale dudoso, se arma otra vez UNA sola vez
+    try { return await exportMp4(setProgress, kind); }
+    catch (e) {
+      if (e instanceof Cancelled || !e.badVideo) throw e;
+      log('Primer intento descartado: ' + errText(e) + ' · lo armo otra vez'); S.retried = true; S.hiddenSeen = false; S.hiddenAny = false;
+      setProgress(0, 'El video salió con un problema (' + errText(e) + ') Lo armo otra vez; no salgas de esta pantalla.'); await sleep(1500);
+      return await exportMp4(setProgress, kind);
+    }
+  }
   async function createVideo() {
     if (S.busy) return;
     if (locked()) { setStatus('status2', 'Espera: todavía estoy ' + (S.checking ? 'revisando tu cel' : 'cargando tus archivos') + '. Cuando termine, toca «Crear video».', 'warn'); return; }
@@ -1446,23 +1499,23 @@ summary{padding:13px 0}
     if (!S.tl || pr.block.length) { setStatus('status2', 'Revisa los pares. ' + pr.block.join(' '), 'warn'); return; }
     const sp = subProblem(); if (sp) { setStatus('status2', sp, 'warn'); return; }
     S.sub.used = S.sub.on && S.sub.entries.length > 0; log('Subtítulos: ' + (S.sub.used ? 'encendidos (' + S.sub.entries.length + ' frases)' : 'apagados'));
-    S.lastHidden = false; S.cancel = false; S.busy = true; applyLocks(); $('result').hidden = true; setProgress(0, 'Empezando…');
+    S.lastHidden = false; S.hiddenAny = false; S.hiddenSeen = false; S.retried = false; S.cancel = false; S.busy = true; applyLocks(); $('result').hidden = true; setProgress(0, 'Empezando…');
     const t0 = performance.now();
-    let wasHidden = false; const onVisBusy = () => { if (document.hidden) { wasHidden = true; log('Pantalla oculta durante el trabajo'); } else if (navigator.wakeLock) { navigator.wakeLock.request('screen').then((w) => { if (S.busy && !document.hidden) wakeLock = w; else { try { w.release(); } catch (e) { /* nada */ } } }).catch(() => { /* nada */ }); } };
+    const onVisBusy = () => { if (document.hidden) { S.hiddenAny = true; S.hiddenSeen = true; log('Pantalla oculta durante el trabajo'); } else if (navigator.wakeLock) { navigator.wakeLock.request('screen').then((w) => { if (S.busy && !document.hidden) wakeLock = w; else { try { w.release(); } catch (e) { /* nada */ } } }).catch(() => { /* nada */ }); } };
     document.addEventListener('visibilitychange', onVisBusy);
     try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { log('Wake Lock no disponible: ' + errText(e)); }
     try {
       const method = $('method').value; let res = null, note = '', lastErr = null;
       if (method === 'realtime') res = await exportRealtime(setProgress);
       else {
-        try { res = await exportMp4(setProgress, 'aac'); }
+        try { res = await tryMp4('aac'); }
         catch (e) {
           if (e instanceof Cancelled) throw e;
           log('MP4 con AAC falló: ' + errText(e)); lastErr = e;
           if (e.audioProblem) {
             setProgress(0, 'Tu Chrome no tiene audio AAC. Pruebo con audio Opus…'); await sleep(800);
             try {
-              res = await exportMp4(setProgress, 'opus'); lastErr = null;
+              res = await tryMp4('opus'); lastErr = null;
               note = 'Tu cel no tiene el codificador AAC, así que el audio salió en Opus (dentro de un MP4 normal). Antes de subirlo, ábrelo en VN y confirma que se oye; si no se oye, avísale a Claude.';
             } catch (e2) { if (e2 instanceof Cancelled) throw e2; log('MP4 con Opus falló: ' + errText(e2)); lastErr = e2; }
           }
@@ -1475,8 +1528,9 @@ summary{padding:13px 0}
           res = await exportRealtime(setProgress);
         }
       }
-      S.lastHidden = wasHidden;
-      if (wasHidden) note += (note ? ' ' : '') + 'Saliste de la pantalla mientras trabajaba: pausé y seguí al volver. Si el video sale raro o no se reproduce, repítelo sin salir.';
+      S.lastHidden = !!S.hiddenAny;
+      if (S.retried) note += (note ? ' ' : '') + 'El primer intento salió con un problema y lo armé otra vez.';
+      if (S.hiddenAny) note += (note ? ' ' : '') + 'Saliste de la pantalla mientras trabajaba: pausé y seguí al volver. Si el video sale raro o no se reproduce, repítelo sin salir.';
       const secs = ((performance.now() - t0) / 1000).toFixed(0);
       log('Listo: ' + res.method + ', ' + (res.blob.size / 1048576).toFixed(1) + ' MB, ' + secs + ' s de trabajo. ' + res.detail);
       showResult(res, note);
@@ -1500,6 +1554,7 @@ summary{padding:13px 0}
     const info = $('outInfo'); info.textContent = '';
     const lines = [res.method + ' · ' + (res.blob.size / 1048576).toFixed(1) + ' MB'];
     if (note) lines.push(note);
+    if (res.check) lines.push(res.check.ok ? '✔ Revisé el video fotograma por fotograma (' + res.check.count + ' de ' + res.check.total + ') y Chrome los aceptó. Aun así, míralo completo antes de subirlo.' : 'No pude revisar el video por dentro (' + res.check.why + '). Míralo completo antes de subirlo.');
     if (S.sub.used) lines.push('Lleva subtítulos por frase (' + S.sub.entries.length + ' frases). La sincronía es aproximada: míralo completo antes de subirlo.');
     if (res.ext === 'webm') lines.push('Ojo: salió en WebM, no MP4. Algunas apps de edición o redes pueden no aceptarlo; si pasa, avísale a Claude para buscar otra salida.');
     else if (res.method.startsWith('Grabación')) lines.push((res.odd ? 'Ojo: el MP4 salió con códecs poco comunes (no H.264 + AAC), así que quizá alguna red no lo acepte. ' : '') + 'Este MP4 lo hizo Chrome grabando en vivo y puede venir «fragmentado» (sin duración en el encabezado). Si alguna red o VN lo rechaza, avísale a Claude.');
