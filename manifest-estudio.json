@@ -1,0 +1,32 @@
+{
+  "name": "Estudio de imágenes y audios",
+  "short_name": "Estudio",
+  "description": "Ajusta tus imágenes a 9:16 y crea los audios de tu video.",
+  "id": "/voz-boxeo/estudio.html",
+  "start_url": "./estudio.html",
+  "scope": "./",
+  "display": "standalone",
+  "lang": "es-MX",
+  "background_color": "#101820",
+  "theme_color": "#101820",
+  "icons": [
+    {
+      "src": "icon-estudio-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-estudio-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-estudio-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
