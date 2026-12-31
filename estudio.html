@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="app-version" content="Estudio v3.5">
 <meta name="theme-color" content="#101820">
 <link rel="manifest" href="manifest-estudio.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-estudio-192.png">
@@ -67,11 +68,13 @@ textarea#aText{width:100%;min-height:190px;background:#111b24;color:var(--text);
 textarea#aText:read-only{opacity:.6}
 input[type=number]{max-width:100%}
 .hint{background:#15212b;border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}
+.updbar{position:sticky;top:0;z-index:20;background:#4a3a12;border:1px solid var(--warn);border-radius:12px;padding:10px 12px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.updbar span{flex:1 1 200px}.updbar[hidden]{display:none}
 </style>
 <script type="importmap">{"imports":{"onnxruntime-web":"https://esm.sh/onnxruntime-web@1.18.0"}}</script>
 </head>
 <body>
 <main>
+  <div id="updBar" class="updbar" role="status" hidden><span id="updTxt"></span><button id="updGo" class="small">Actualizar</button><button id="updLater" class="secondary small">Después</button></div>
   <h1>Imágenes 9:16 y audios</h1>
   <p class="sub">Acomoda tus imágenes a 9:16 (1080×1920) y crea tus audios escribiendo el texto. Sin límite de cantidad y sin editar: los armas en VN. Todo pasa en tu cel; no se sube nada.</p>
 
@@ -188,7 +191,7 @@ input[type=number]{max-width:100%}
 <script>
 (() => {
   'use strict';
-  const VERSION = 'Estudio v3.4.1';
+  const VERSION = 'Estudio v3.5';
   const TEST = new URLSearchParams(location.search).get('test') === '1';
   const $ = (id) => document.getElementById(id);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1109,13 +1112,16 @@ input[type=number]{max-width:100%}
       const auds = items.map((it, i) => ({name: 'audio_' + String(i + 1).padStart(2, '0') + '.wav', type: it.blob.type || 'audio/wav', blob: it.blob}));
       const bytes = imgs.concat(auds).reduce((s, x) => s + x.blob.size, 0), time = Date.now();
       const textos = items.map((it) => String(it.text || ''));
+      const pid = 'p' + time.toString(36) + Math.random().toString(36).slice(2, 5); // identifica este envío (aunque en Animar se cree el video más de una vez)
+      const voces = items.map((it) => String(it.full || '').split('|')[0]);
+      const vels = items.map((it) => { const v = parseFloat(String(it.full || '').split('|')[1]); return Number.isFinite(v) ? v : null; });
       S.committing = true; $('sendCancel').disabled = true; // desde aquí ya no se puede cancelar: se guarda completo o no se guarda
       setStatus('sendStatus', 'Guardando para Animar (ya no se puede cancelar)…'); setProgress('sendBar', SEND_COUNT / (SEND_COUNT + 1));
-      await envWrite([{key: 'actual', time, imgs, auds, textos}, {key: 'meta', time, from: VERSION, nImgs: imgs.length, nAuds: auds.length, bytes}]);
+      await envWrite([{key: 'actual', time, imgs, auds, textos, pid, voces, vels, from: VERSION}, {key: 'meta', time, from: VERSION, pid, nImgs: imgs.length, nAuds: auds.length, bytes}]);
       const back = await envRead('actual');
       const same = back && back.time === time && back.imgs && back.auds && back.imgs.length === imgs.length && back.auds.length === auds.length
         && imgs.every((x, i) => back.imgs[i].blob.size === x.blob.size && back.imgs[i].name === x.name) && auds.every((x, i) => back.auds[i].blob.size === x.blob.size && back.auds[i].name === x.name)
-        && Array.isArray(back.textos) && back.textos.length === textos.length && textos.every((x, i) => back.textos[i] === x);
+        && back.pid === pid && Array.isArray(back.voces) && back.voces.length === voces.length && Array.isArray(back.textos) && back.textos.length === textos.length && textos.every((x, i) => back.textos[i] === x);
       if (!same) throw new Error('lo guardado no coincide con lo que mandé');
       sent = true;
       const mb = (bytes / 1048576).toFixed(1);
@@ -1205,6 +1211,42 @@ input[type=number]{max-width:100%}
   window.addEventListener('error', (e) => log('Error de página: ' + (e.message || e)));
   window.addEventListener('unhandledrejection', (e) => log('Promesa sin atender: ' + errText(e.reason)));
 
+
+  // ---------- aviso de versión nueva ----------
+  function verNum(s) { const m = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(String(s || '')); return m ? [+m[1], +m[2], +(m[3] || 0)] : null; }
+  function verNewer(a, b) { for (let i = 0; i < 3; i++) { if (a[i] !== b[i]) return a[i] > b[i]; } return false; }
+  let updAt = 0;
+  function showUpd(v) { $('updTxt').textContent = 'Hay una versión nueva: ' + v + '. Cuando termines lo que estás haciendo, toca «Actualizar».'; $('updBar').hidden = false; }
+  async function checkUpdate() {
+    updAt = Date.now();
+    if (navigator.onLine === false) { log('Versión nueva: sin internet, no pude comprobar'); return; }
+    let to = null;
+    try {
+      const ctl = new AbortController(); to = setTimeout(() => ctl.abort(), 8000);
+      const r = await fetch(location.pathname, {cache: 'no-store', headers: {Range: 'bytes=0-4095'}, signal: ctl.signal});
+      if (!r.ok || !r.body) throw new Error('respuesta ' + r.status);
+      const rd = r.body.getReader(), dec = new TextDecoder(); let txt = '';
+      while (txt.length < 4096) { const x = await rd.read(); if (x.done) break; txt += dec.decode(x.value, {stream: true}); }
+      try { rd.cancel(); } catch (e) { /* nada */ }
+      const m = /<meta name="app-version" content="([^"]{1,40})"/.exec(txt);
+      if (!m) { log('Versión nueva: no encontré la versión publicada'); return; }
+      const a = verNum(m[1]), b = verNum(VERSION);
+      if (!a || !b || m[1].split(' ')[0] !== VERSION.split(' ')[0]) { log('Versión nueva: no pude comparar «' + m[1] + '»'); return; }
+      if (verNewer(a, b)) { log('Versión nueva publicada: ' + m[1] + ' (la mía: ' + VERSION + ')'); showUpd(m[1]); }
+      else log('Versión publicada: ' + m[1] + ' (la mía: ' + VERSION + '): al día');
+    } catch (e) { log('Versión nueva: ' + errText(e)); }
+    finally { clearTimeout(to); }
+  }
+  $('updLater').onclick = () => { $('updBar').hidden = true; };
+  $('updGo').onclick = () => {
+    if (locked()) { $('updTxt').textContent = 'Espera a que termine el trabajo y vuelve a tocar «Actualizar».'; return; }
+    const warn = (S.imgs.length ? 'Al actualizar se recarga la página: las imágenes que agregaste arriba se quitan y tendrás que volver a agregarlas. Tus textos y tus audios ya hechos se conservan. ¿Actualizar ahora?' : '');
+    if (warn && !confirm(warn)) return;
+    location.replace(location.pathname + '?u=' + Date.now());
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !TEST && Date.now() - updAt > 1800000) checkUpdate(); });
+  if (!TEST) setTimeout(checkUpdate, 3000);
+
   // ---------- arranque ----------
   async function init() {
     restoreSettings(); readSettings();
@@ -1215,7 +1257,7 @@ input[type=number]{max-width:100%}
     renderImages(); await loadCache(); rebuildItems(); applyLocks();
     storageInfo();
   }
-  if (TEST) window.__ESTUDIO_TEST__ = {sendToAnimar, envRead, vt, testVoices, vtUse, S, A, mk, ord, hash, mkSplit, zipBlobs, crc32, renderFinal, ordOpen, ordPick, createAudios, rebuildItems, exportImages, exportAudios, diagText, mkEngine, mkTestWav, wavParse};
+  if (TEST) window.__ESTUDIO_TEST__ = {checkUpdate, sendToAnimar, envRead, vt, testVoices, vtUse, S, A, mk, ord, hash, mkSplit, zipBlobs, crc32, renderFinal, ordOpen, ordPick, createAudios, rebuildItems, exportImages, exportAudios, diagText, mkEngine, mkTestWav, wavParse};
   init();
 })();
 </script>
