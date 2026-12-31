@@ -1,0 +1,32 @@
+{
+  "name": "Animar: imágenes y audios a video",
+  "short_name": "Animar",
+  "description": "Convierte tus imágenes y audios en un video vertical.",
+  "id": "/voz-boxeo/animar.html",
+  "start_url": "./animar.html",
+  "scope": "./",
+  "display": "standalone",
+  "lang": "es-MX",
+  "background_color": "#101820",
+  "theme_color": "#101820",
+  "icons": [
+    {
+      "src": "icon-animar-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-animar-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-animar-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
