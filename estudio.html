@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="Estudio v3.5">
+<meta name="app-version" content="Estudio v3.6">
 <meta name="theme-color" content="#101820">
 <link rel="manifest" href="manifest-estudio.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-estudio-192.png">
@@ -69,6 +69,14 @@ textarea#aText:read-only{opacity:.6}
 input[type=number]{max-width:100%}
 .hint{background:#15212b;border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0}
 .updbar{position:sticky;top:0;z-index:20;background:#4a3a12;border:1px solid var(--warn);border-radius:12px;padding:10px 12px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.updbar span{flex:1 1 200px}.updbar[hidden]{display:none}
+.rev{flex:1 1 100%;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);min-width:0}
+.rev .revst{font-size:.92rem;font-weight:700;margin:0 0 4px}.rev .revst.ok{color:var(--ok)}.rev .revst.bad{color:var(--warn)}.rev .revst.off{color:var(--muted);font-weight:600}
+.rev select{margin-top:6px}
+.rev input[type=text]{width:100%;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:inherit;min-height:44px;margin-top:6px}
+.rev .tip{margin:8px 0 0;font-size:.86rem;color:var(--warn)}.rev .meta{margin-top:6px}
+button.mark.on{outline:2px solid var(--accent);outline-offset:1px}
+.revbar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:10px 0}.revbar[hidden]{display:none}.revbar .meta{flex:1 1 180px}
+#revText{width:100%;min-height:150px;margin-top:8px;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:12px/1.35 ui-monospace,Menlo,Consolas,monospace}
 </style>
 <script type="importmap">{"imports":{"onnxruntime-web":"https://esm.sh/onnxruntime-web@1.18.0"}}</script>
 </head>
@@ -157,7 +165,15 @@ input[type=number]{max-width:100%}
     </div>
     <div class="bar"><div id="mkBar"></div></div>
     <div id="mkStatus" class="status" role="status" aria-live="polite"></div>
+    <div id="revBar" class="revbar" hidden><button id="playAll" class="secondary small">▶ Escuchar todos</button><span id="revSum" class="meta"></span></div>
     <div id="audList" class="slots"></div>
+    <details id="revBox" class="hint">
+      <summary>Historial de revisión de audios <span id="revCount" class="count"></span></summary>
+      <p class="note">Cuando marcas un audio como «Problema», se anota con su texto, la voz y el motor que lo creó. Si lo rehaces, esa marca se queda aquí y el audio nuevo empieza «sin revisar». Las marcas viven solo en este Chrome.</p>
+      <div class="actions"><button id="revCopy" class="secondary">Copiar lista de problemas</button><button id="revClear" class="secondary">Borrar historial</button></div>
+      <textarea id="revText" readonly hidden></textarea>
+      <div id="revInfo" class="status" role="status" aria-live="polite"></div>
+    </details>
     <h3>Bajar los audios</h3>
     <div class="actions">
       <button id="dlAudZip">Descargar todos (ZIP)</button>
@@ -169,7 +185,7 @@ input[type=number]{max-width:100%}
 
   <section class="panel" id="secSend">
     <h2>3. Mandar a Animar</h2>
-    <p class="note">Manda tus 7 imágenes ya ajustadas y tus 7 audios directo a Animar, sin bajar ni subir archivos. Animar se abre en esta misma pestaña con los pares listos. Hace falta tener arriba las 7 imágenes (en orden) y los 7 audios ya creados.</p>
+    <p class="note">Manda tus 7 imágenes ya ajustadas y tus 7 audios directo a Animar, sin bajar ni subir archivos. Animar se abre en esta misma pestaña con los pares listos. Hace falta tener arriba las 7 imágenes (en orden) y los 7 audios ya creados. Antes de mandar te aviso si hay audios sin revisar o marcados con problema (puedes mandar de todos modos).</p>
     <div class="actions">
       <button id="sendGo">Enviar a Animar</button>
       <button id="sendCancel" class="secondary" disabled>Cancelar</button>
@@ -191,7 +207,7 @@ input[type=number]{max-width:100%}
 <script>
 (() => {
   'use strict';
-  const VERSION = 'Estudio v3.5';
+  const VERSION = 'Estudio v3.6';
   const TEST = new URLSearchParams(location.search).get('test') === '1';
   const $ = (id) => document.getElementById(id);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -208,8 +224,10 @@ input[type=number]{max-width:100%}
   // imgs: {id, file, name, ow, oh, thumb, status, cls, isNew}
   const S = {imgs: [], enc: {on: true, top: 12, bottom: 20, sides: 10, titleY: 17, same: true}, fit: 'contain', fmt: 'jpg', busy: false, cancel: false, sending: false, committing: false, lastNav: '', diag: [], out: null, zipLimit: 100e6};
   // items: {text, full, key, blob, dur, err}   cache: Map key -> registro guardado en IndexedDB
-  const A = {items: [], cache: new Map(), player: null, url: null, playing: -1, out: null, dbOk: true};
-  const mk = {voice: 'es_MX-ald-medium', speed: 0.9, busy: false, creating: false, testing: false, sid: 'mkStatus', failVoice: '', pend: null, cancelWait: 60000, settleWait: 120000, live: 0, maxLive: 0, cancel: false, cancelHook: null, good: null, mods: {}, cats: {}, engine: null, delay: 0, failAt: -1, failText: ''};
+  const A = {items: [], cache: new Map(), player: null, url: null, playing: -1, out: null, dbOk: true, q: false, qi: 0, qlist: []};
+  // revisión de audios (v3.6): eventos (se crea un audio / se marca) y la última marca de cada versión de audio
+  const REV = {ok: true, events: [], last: new Map(), draft: null};
+  const mk = {voice: 'es_MX-ald-medium', speed: 0.9, busy: false, creating: false, testing: false, sid: 'mkStatus', failVoice: '', pend: null, cancelWait: 60000, settleWait: 120000, live: 0, maxLive: 0, cancel: false, cancelHook: null, good: null, last: '', mods: {}, cats: {}, engine: null, delay: 0, failAt: -1, failText: ''};
   const ord = {open: false, ids: [], picks: []};
   let uid = 0;
 
@@ -469,7 +487,7 @@ input[type=number]{max-width:100%}
         const mod = await mkImport(src);
         await mkCheckVoice(src, mod, config.voiceId);
         const blob = await mod.predict(config, cb);
-        mk.good = src.label; return blob;
+        mk.good = src.label; mk.last = src.label; return blob;
       } catch (e) {
         problems.push(src.label + ': ' + errText(e)); log('Voz ' + src.label + ': ' + errText(e));
         if (mk.good === src.label) throw e;
@@ -481,7 +499,7 @@ input[type=number]{max-width:100%}
   function mkEngine() {
     if (mk.engine) return mk.engine;
     mk.engine = TEST
-      ? {predict: async ({text, voiceId}) => { mk.live = (mk.live || 0) + 1; mk.maxLive = Math.max(mk.maxLive || 0, mk.live); try { await sleep(mk.delay || 25); if (mk.failVoice && voiceId === mk.failVoice) throw new Error('fallo simulado de voz'); if (mk.failAt >= 0 && text === mk.failText) throw new Error('fallo simulado'); return mkTestWav(text, voiceId); } finally { mk.live--; } }}
+      ? {predict: async ({text, voiceId}) => { mk.live = (mk.live || 0) + 1; mk.maxLive = Math.max(mk.maxLive || 0, mk.live); try { await sleep(mk.delay || 25); if (mk.failVoice && voiceId === mk.failVoice) throw new Error('fallo simulado de voz'); if (mk.failAt >= 0 && text === mk.failText) throw new Error('fallo simulado'); mk.last = 'motor de prueba'; return mkTestWav(text, voiceId); } finally { mk.live--; } }}
       : {predict: mkPredict};
     return mk.engine;
   }
@@ -838,7 +856,7 @@ input[type=number]{max-width:100%}
     const same = A.items.length === texts.length && A.items.every((it, i) => it.text === texts[i]);
     A.items = texts.map((t, i) => {
       const full = mk.voice + '|' + mk.speed + '|' + t, key = hash(full), rec = A.cache.get(key), ok = rec && rec.full === full;
-      return {text: t, full, key, blob: ok ? rec.blob : null, dur: ok ? rec.dur : 0, err: (same && A.items[i].err) || ''};
+      return {text: t, full, key, blob: ok ? rec.blob : null, dur: ok ? rec.dur : 0, err: (same && A.items[i].err) || '', vid: ok ? key + '@' + (rec.at || 0) : '', motor: ok ? (rec.motor || '') : '', gen: ok ? (rec.gen || null) : null};
     });
     if (A.playing >= A.items.length || (A.playing >= 0 && !A.items[A.playing].blob)) stopPlayer();
     renderAudios(); updateAudInfo();
@@ -856,6 +874,7 @@ input[type=number]{max-width:100%}
   }
   function playItem(i) {
     const it = A.items[i]; if (!it || !it.blob) return;
+    A.q = false;
     if (A.playing === i) { stopPlayer(); renderAudios(true); return; }
     if (vt.playing >= 0) { vtStop(); renderVoiceTests(); }
     stopPlayer();
@@ -866,7 +885,7 @@ input[type=number]{max-width:100%}
   }
   function renderAudios(keep) {
     const box = $('audList'); box.textContent = '';
-    if (!A.items.length) { box.appendChild(el('p', 'note', 'Cuando escribas tus textos, aquí aparece cada audio.')); updateShare(); return; }
+    if (!A.items.length) { box.appendChild(el('p', 'note', 'Cuando escribas tus textos, aquí aparece cada audio.')); updateShare(); revUI(); return; }
     const b = locked(), n = A.items.length;
     A.items.forEach((it, i) => {
       const card = el('div', 'slot');
@@ -882,9 +901,9 @@ input[type=number]{max-width:100%}
         mkBtn('Descargar', 'secondary small', () => { saveBlob(it.blob, audName(i, n, it)); }, 'Descargar el audio ' + (i + 1)),
         mkBtn('Rehacer', 'secondary small', () => { createAudios(i); }, 'Volver a crear el audio ' + (i + 1)));
       else bt.append(mkBtn('Crear este', 'secondary small', () => { createAudios(i); }, 'Crear el audio ' + (i + 1)));
-      info.appendChild(bt); card.append(badge, info); box.appendChild(card);
+      info.appendChild(bt); card.append(badge, info); if (it.blob) card.appendChild(revBlock(i, it, b)); box.appendChild(card);
     });
-    updateShare();
+    updateShare(); revUI();
   }
   function audName(i, n, it) { return 'audio_' + String(i + 1).padStart(padLen(n), '0') + '_' + slug(it.text) + '.wav'; }
   function mkTrack(pend) { // recuerda la voz en curso: tras cancelar puede seguir trabajando un rato
@@ -928,8 +947,9 @@ input[type=number]{max-width:100%}
         if (!(blob instanceof Blob) || blob.size === 0) { it.err = 'El motor devolvió un audio vacío.'; failed = true; throw new Error('El audio ' + (i + 1) + ' salió vacío.'); }
         const adj = await wavSpeed(blob, speed); if (!adj.adjusted) speedFailed = true;
         const dur = await wavDur(adj.blob);
-        const rec = {key: it.key, full: it.full, text: it.text, voice, speed, blob: adj.blob, dur, at: Date.now()};
+        const rec = {key: it.key, full: it.full, text: it.text, voice, speed, blob: adj.blob, dur, at: Date.now(), motor: mk.last || mk.good || '', gen: revNextGen(it.key), nav: navVer()};
         A.cache.set(it.key, rec); it.blob = rec.blob; it.dur = dur; it.err = '';
+        it.vid = it.key + '@' + rec.at; it.motor = rec.motor; it.gen = rec.gen; revLogGen(it, i, rec);
         try { await adbPut(rec); } catch (e) { saveFailed = true; log('Guardar audio ' + (i + 1) + ': ' + errText(e)); }
         done++; setProgress('mkBar', done / todo.length); renderAudios(true); updateAudInfo(); await sleep(0);
       }
@@ -1051,6 +1071,165 @@ input[type=number]{max-width:100%}
     updateShare();
   }
 
+  // ---------- revisión de audios (v3.6) ----------
+  // Cada audio creado es una «versión» (vid = clave del texto+voz+velocidad + momento en que se creó). La marca Bien/Problema
+  // pertenece a esa versión: si rehaces el audio, la marca anterior ya no le aplica, pero queda en el historial.
+  const RDB_NAME = 'estudio_revision_v1', RDB_STORE = 'eventos';
+  const TIPOS = [['doble', 'Doble voz'], ['cortado', 'Cortado'], ['ritmo', 'Muy rápido o muy lento'], ['raro', 'Suena raro'], ['otro', 'Otro']];
+  const tipoTxt = (k) => { const t = TIPOS.find((x) => x[0] === k); return t ? t[1] : ''; };
+  const revId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const MOTOR_VIEJO = 'desconocido (registro antiguo)';
+  function rdbOpen() {
+    return new Promise((res, rej) => {
+      if (!('indexedDB' in window)) { rej(new Error('Este navegador no tiene almacenamiento local.')); return; }
+      let dead = false, timer = null, r;
+      const fail = (x) => { if (dead) return; dead = true; clearTimeout(timer); rej(x); };
+      try { r = indexedDB.open(RDB_NAME, 1); } catch (x) { rej(x); return; }
+      timer = setTimeout(() => fail(new Error('el almacenamiento tardó demasiado')), 8000);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(RDB_STORE)) r.result.createObjectStore(RDB_STORE, {keyPath: 'id'}); };
+      r.onsuccess = () => { clearTimeout(timer); if (dead) { try { r.result.close(); } catch (x) { /* nada */ } return; } dead = true; res(r.result); };
+      r.onerror = () => fail(r.error || new Error('No pude abrir el historial.'));
+      r.onblocked = () => fail(new Error('almacenamiento bloqueado'));
+    });
+  }
+  async function rdbRun(mode, fn) {
+    const db = await rdbOpen();
+    try { return await new Promise((res, rej) => { const tx = db.transaction(RDB_STORE, mode); let out; try { out = fn(tx.objectStore(RDB_STORE)); } catch (x) { rej(x); return; } tx.oncomplete = () => res(out && 'result' in out ? out.result : undefined); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('guardado cancelado')); }); }
+    finally { try { db.close(); } catch (x) { /* nada */ } }
+  }
+  function revIndex() { // la última marca de cada versión de audio
+    REV.last = new Map();
+    REV.events.slice().sort((a, b) => (a.ts - b.ts) || (a.id < b.id ? -1 : 1)).forEach((x) => { if (x.t === 'marca') REV.last.set(x.vid, x); });
+  }
+  async function loadRev() { // junta lo guardado con lo que ya está en memoria (nunca pierde una marca que aún no se guardó)
+    try {
+      const all = await rdbRun('readonly', (st) => st.getAll());
+      const map = new Map(REV.events.map((x) => [x.id, x]));
+      (Array.isArray(all) ? all : []).forEach((x) => { if (x && x.id && typeof x.vid === 'string') map.set(x.id, x); });
+      REV.events = Array.from(map.values()); REV.ok = true;
+    } catch (x) { REV.ok = false; log('Historial de revisión: ' + errText(x)); }
+    revIndex();
+  }
+  function revPut(ev) {
+    REV.events.push(ev); if (ev.t === 'marca') REV.last.set(ev.vid, ev);
+    rdbRun('readwrite', (st) => { st.put(ev); }).then(() => { if (!REV.ok) { REV.ok = true; revUI(); } }, (x) => { REV.ok = false; log('Historial de revisión, guardar: ' + errText(x)); revUI(); });
+  }
+  function navVer() { const m = /Chrome\/(\d+)/.exec(navigator.userAgent || ''); return m ? 'Chrome ' + m[1] : ''; }
+  function revNextGen(key) { return REV.events.filter((x) => x.t === 'gen' && x.key === key).length + 1; }
+  function revLogGen(it, i, rec) {
+    revPut({id: revId(), ts: rec.at, t: 'gen', vid: it.vid, key: it.key, n: i + 1, texto: it.text, voz: rec.voice, vel: rec.speed, motor: rec.motor, gen: rec.gen, vEst: VERSION, nav: rec.nav});
+  }
+  function revOf(it) {
+    const x = it && it.vid ? REV.last.get(it.vid) : null;
+    return x ? {estado: x.estado, tipo: x.tipo || '', nota: x.nota || ''} : {estado: 'sin', tipo: '', nota: ''};
+  }
+  function setMarca(i, estado, tipo, nota) {
+    const it = A.items[i]; if (!it || !it.blob || !it.vid) return;
+    const parts = String(it.full || '').split('|'), vel = parseFloat(parts[1]), prob = estado === 'problema';
+    revPut({id: revId(), ts: Date.now(), t: 'marca', vid: it.vid, key: it.key, n: i + 1, texto: it.text, voz: parts[0], vel: Number.isFinite(vel) ? vel : null, motor: it.motor || '', gen: it.gen || null,
+      estado, tipo: prob ? (tipo || '') : '', nota: prob ? String(nota || '').trim().slice(0, 120) : '', vEst: VERSION});
+    REV.draft = null; renderAudios(true);
+  }
+  function revSummary() {
+    const o = {bien: 0, problema: 0, pend: 0, total: 0};
+    A.items.forEach((it) => { if (!it.blob) return; o.total++; const s = revOf(it).estado; if (s === 'bien') o.bien++; else if (s === 'problema') o.problema++; else o.pend++; });
+    return o;
+  }
+  function revSnapshot() { // copia de la revisión en el momento de mandar a Animar
+    const s = revSummary();
+    return {v: 1, bien: s.bien, problema: s.problema, pend: s.pend, aud: A.items.map((it, i) => { const r = it.blob ? revOf(it) : {estado: 'sin', tipo: '', nota: ''}; return {n: i + 1, e: r.estado, t: r.tipo, nota: r.nota, motor: it.motor || '', gen: it.gen || null}; })};
+  }
+  function problemasDe(key) { // cuántas versiones de este mismo texto/voz/velocidad quedaron marcadas con problema
+    const v = new Set(); REV.events.forEach((x) => { if (x.t === 'marca' && x.key === key && x.estado === 'problema' && REV.last.get(x.vid) === x) v.add(x.vid); }); return v.size;
+  }
+  function revBlock(i, it, dis) {
+    const r = revOf(it), box = el('div', 'rev');
+    box.appendChild(el('div', 'revst ' + (r.estado === 'bien' ? 'ok' : r.estado === 'problema' ? 'bad' : 'off'),
+      r.estado === 'bien' ? '✔ Bien' : r.estado === 'problema' ? '⚠ Problema' + (r.tipo ? ' · ' + tipoTxt(r.tipo) : '') : 'Sin revisar'));
+    const bt = el('div', 'cardbtns');
+    const mkb = (label, on, fn, aria) => { const x = el('button', 'secondary small mark' + (on ? ' on' : ''), label); x.type = 'button'; x.setAttribute('aria-label', aria); x.setAttribute('aria-pressed', on ? 'true' : 'false'); x.disabled = dis; x.onclick = fn; return x; };
+    bt.append(mkb('✔ Bien', r.estado === 'bien', () => setMarca(i, r.estado === 'bien' ? 'sin' : 'bien'), 'Marcar el audio ' + (i + 1) + ' como bien'),
+      mkb('⚠ Problema', r.estado === 'problema', () => setMarca(i, r.estado === 'problema' ? 'sin' : 'problema', '', ''), 'Marcar el audio ' + (i + 1) + ' con problema'));
+    box.appendChild(bt);
+    if (r.estado === 'problema') {
+      const sel = el('select'), inp = el('input');
+      sel.setAttribute('aria-label', 'Tipo de problema del audio ' + (i + 1)); sel.disabled = dis;
+      const o0 = el('option', '', 'Tipo de problema…'); o0.value = ''; sel.appendChild(o0);
+      TIPOS.forEach((t) => { const o = el('option', '', t[1]); o.value = t[0]; sel.appendChild(o); });
+      sel.value = r.tipo; sel.onchange = () => setMarca(i, 'problema', sel.value, inp.value);
+      inp.type = 'text'; inp.maxLength = 120; inp.placeholder = 'Qué oíste (opcional)'; inp.setAttribute('aria-label', 'Nota del audio ' + (i + 1)); inp.disabled = dis;
+      inp.value = REV.draft && REV.draft.vid === it.vid ? REV.draft.v : r.nota;
+      inp.oninput = () => { REV.draft = {vid: it.vid, v: inp.value}; };
+      inp.onchange = () => setMarca(i, 'problema', sel.value, inp.value);
+      box.append(sel, inp);
+      const np = problemasDe(it.key);
+      if (np >= 2) box.appendChild(el('p', 'tip', 'Este mismo texto ya salió con problema ' + np + ' veces. Rehacerlo no siempre cambia el resultado: prueba decir lo mismo con otras palabras o con frases más cortas.'));
+    }
+    box.appendChild(el('div', 'meta', 'Generación ' + (it.gen || '?') + ' · motor: ' + (it.motor || MOTOR_VIEJO)));
+    return box;
+  }
+  function revUI() {
+    const bar = $('revBar'); if (!bar) return;
+    const s = revSummary(), has = s.total > 0;
+    bar.hidden = !has;
+    $('playAll').textContent = A.q && A.playing >= 0 ? '■ Detener' : '▶ Escuchar todos';
+    $('playAll').disabled = locked();
+    $('revSum').textContent = has ? 'Revisión: ' + s.bien + ' ✔ Bien · ' + s.problema + ' ⚠ Problema · ' + s.pend + ' sin revisar' + (REV.ok ? '' : ' · (este Chrome no está guardando el historial)') : '';
+    const n = REV.events.filter((x) => x.t === 'marca' && x.estado === 'problema' && REV.last.get(x.vid) === x).length;
+    $('revCount').textContent = n ? '(' + n + ' con problema)' : '';
+  }
+  // «Escuchar todos»: uno por uno, con el mismo reproductor de siempre
+  function playAll() {
+    if (A.q && A.playing >= 0) { A.q = false; stopPlayer(); renderAudios(true); setStatus('mkStatus', 'Paré la reproducción.', 'warn'); return; }
+    const list = []; A.items.forEach((it, i) => { if (it.blob) list.push(i); });
+    if (!list.length) return;
+    if (vt.playing >= 0) { vtStop(); renderVoiceTests(); }
+    stopPlayer(); A.q = true; A.qi = 0; A.qlist = list; playQ();
+  }
+  function playQ() {
+    if (!A.q) return;
+    const i = A.qlist[A.qi];
+    if (i === undefined) { A.q = false; stopPlayer(); renderAudios(true); setStatus('mkStatus', '✔ Terminé de escuchar los audios. Marca cuáles están bien y cuáles tienen problema.', 'good'); return; }
+    const it = A.items[i]; if (!it || !it.blob) { A.qi++; playQ(); return; }
+    stopPlayer();
+    const url = URL.createObjectURL(it.blob), a = new Audio(url); A.player = a; A.url = url; A.playing = i;
+    a.onended = () => { stopPlayer(); A.qi++; renderAudios(true); setTimeout(playQ, 350); };
+    a.play().catch((x) => { log('Escuchar todos: ' + errText(x)); A.q = false; stopPlayer(); renderAudios(true); setStatus('mkStatus', 'No pude seguir reproduciendo (' + errText(x) + '). Toca «Escuchar todos» para intentar otra vez.', 'error'); });
+    setStatus('mkStatus', 'Escuchando el audio ' + (i + 1) + ' de ' + A.items.length + '…');
+    renderAudios(true);
+  }
+  const fmtFecha = (ts) => { const d = new Date(ts), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+  function revCopyText() {
+    const marcas = REV.events.filter((x) => x.t === 'marca' && REV.last.get(x.vid) === x).sort((a, b) => a.ts - b.ts);
+    const probs = marcas.filter((x) => x.estado === 'problema'), bien = marcas.filter((x) => x.estado === 'bien').length, gens = REV.events.filter((x) => x.t === 'gen').length;
+    const L = ['Audios con problema · ' + VERSION + ' · ' + fmtFecha(Date.now()) + (navVer() ? ' · ' + navVer() : ''),
+      'Audios creados desde que existe el registro: ' + gens + ' · marcados Bien: ' + bien + ' · marcados Problema: ' + probs.length, ''];
+    if (!probs.length) L.push('No hay audios marcados con problema.');
+    probs.forEach((x, k) => {
+      const hayBien = marcas.some((y) => y.key === x.key && y.estado === 'bien');
+      L.push((k + 1) + ') ' + fmtFecha(x.ts) + ' · audio ' + x.n + ' · generación ' + (x.gen || 'sin dato') + ' · ' + (tipoTxt(x.tipo) || 'tipo sin elegir'));
+      L.push('   Texto: «' + x.texto + '»');
+      L.push('   Voz: ' + x.voz + ' · velocidad ' + (x.vel == null ? 'sin dato' : x.vel) + ' · motor: ' + (x.motor || MOTOR_VIEJO));
+      if (x.nota) L.push('   Nota: ' + x.nota);
+      L.push('   ' + (hayBien ? 'Con este mismo texto ya hay una versión marcada Bien.' : 'Con este mismo texto todavía no hay una versión marcada Bien.'));
+    });
+    return L.join('\n');
+  }
+  $('playAll').onclick = () => playAll();
+  $('revCopy').onclick = async () => {
+    const t = revCopyText(), box = $('revText'); box.value = t; box.hidden = false;
+    let ok = false;
+    try { await navigator.clipboard.writeText(t); ok = true; } catch (x) { try { box.select(); ok = document.execCommand('copy'); } catch (x2) { ok = false; } }
+    setStatus('revInfo', ok ? '✔ Copié la lista de problemas.' : 'No pude copiarla sola: el texto está abajo, selecciónalo y cópialo.', ok ? 'good' : 'warn');
+  };
+  $('revClear').onclick = async () => {
+    if (!REV.events.length) { setStatus('revInfo', 'El historial ya está vacío.', 'warn'); return; }
+    if (!confirm('¿Borrar todo el historial de revisión (' + REV.events.length + ' registros)? No borra tus audios; solo las marcas y el registro de problemas.')) return;
+    try { await rdbRun('readwrite', (st) => { st.clear(); }); } catch (x) { log('Borrar historial: ' + errText(x)); setStatus('revInfo', '⚠ No pude borrarlo: ' + errText(x), 'error'); return; }
+    REV.events = []; REV.last = new Map(); REV.draft = null; $('revText').hidden = true;
+    setStatus('revInfo', 'Historial borrado.', 'good'); renderAudios(true);
+  };
+
   // ---------- mandar a Animar (las dos páginas comparten el almacenamiento de este sitio) ----------
   const ENV_DB = 'animar_envio_v1', ENV_STORE = 'envio', SEND_COUNT = 7;
   function envOpen() {
@@ -1096,6 +1275,12 @@ input[type=number]{max-width:100%}
     if (n !== SEND_COUNT) { setStatus('sendStatus', 'Necesito exactamente 7 imágenes arriba, en orden, y tienes ' + n + '.', 'warn'); return; }
     if (items.length !== SEND_COUNT) { setStatus('sendStatus', 'Necesito exactamente 7 textos en «2. Audios» y tienes ' + items.length + '.', 'warn'); return; }
     if (made !== SEND_COUNT) { setStatus('sendStatus', 'Faltan ' + (SEND_COUNT - made) + ' audios por crear. Toca «Crear los audios» arriba y luego vuelve a enviar.', 'warn'); return; }
+    try { await loadRev(); } catch (x) { /* nada */ }
+    const rv0 = revSummary();
+    if (rv0.problema || rv0.pend) {
+      const txt = 'Revisión de audios: ' + rv0.bien + ' bien, ' + rv0.problema + ' con problema, ' + rv0.pend + ' sin revisar.' + (rv0.problema ? ' Hay audios marcados con problema.' : '') + '\n\n¿Mandar a Animar de todos modos?';
+      if (!confirm(txt)) { setStatus('sendStatus', 'No mandé nada. Revisa tus audios y vuelve a tocar «Enviar a Animar».', 'warn'); return; }
+    }
     S.cancel = false; S.sending = true; setBusy(true);
     let sent = false;
     try {
@@ -1115,13 +1300,14 @@ input[type=number]{max-width:100%}
       const pid = 'p' + time.toString(36) + Math.random().toString(36).slice(2, 5); // identifica este envío (aunque en Animar se cree el video más de una vez)
       const voces = items.map((it) => String(it.full || '').split('|')[0]);
       const vels = items.map((it) => { const v = parseFloat(String(it.full || '').split('|')[1]); return Number.isFinite(v) ? v : null; });
+      const rev = revSnapshot();
       S.committing = true; $('sendCancel').disabled = true; // desde aquí ya no se puede cancelar: se guarda completo o no se guarda
       setStatus('sendStatus', 'Guardando para Animar (ya no se puede cancelar)…'); setProgress('sendBar', SEND_COUNT / (SEND_COUNT + 1));
-      await envWrite([{key: 'actual', time, imgs, auds, textos, pid, voces, vels, from: VERSION}, {key: 'meta', time, from: VERSION, pid, nImgs: imgs.length, nAuds: auds.length, bytes}]);
+      await envWrite([{key: 'actual', time, imgs, auds, textos, pid, voces, vels, rev, from: VERSION}, {key: 'meta', time, from: VERSION, pid, nImgs: imgs.length, nAuds: auds.length, bytes}]);
       const back = await envRead('actual');
       const same = back && back.time === time && back.imgs && back.auds && back.imgs.length === imgs.length && back.auds.length === auds.length
         && imgs.every((x, i) => back.imgs[i].blob.size === x.blob.size && back.imgs[i].name === x.name) && auds.every((x, i) => back.auds[i].blob.size === x.blob.size && back.auds[i].name === x.name)
-        && back.pid === pid && Array.isArray(back.voces) && back.voces.length === voces.length && Array.isArray(back.textos) && back.textos.length === textos.length && textos.every((x, i) => back.textos[i] === x);
+        && back.pid === pid && back.rev && back.rev.v === 1 && back.rev.aud.length === SEND_COUNT && Array.isArray(back.voces) && back.voces.length === voces.length && Array.isArray(back.textos) && back.textos.length === textos.length && textos.every((x, i) => back.textos[i] === x);
       if (!same) throw new Error('lo guardado no coincide con lo que mandé');
       sent = true;
       const mb = (bytes / 1048576).toFixed(1);
@@ -1161,6 +1347,7 @@ input[type=number]{max-width:100%}
     L.push('Ajustes: encuadre ' + JSON.stringify(S.enc) + ' · fit ' + S.fit + ' · formato ' + S.fmt + ' · voz ' + mk.voice + ' · velocidad ' + mk.speed + ' · motor ' + (mk.good || 'sin usar'));
     L.push('Imágenes (' + S.imgs.length + '), en este orden:'); S.imgs.forEach((im, i) => L.push('  ' + (i + 1) + '. ' + im.name + ' · ' + im.ow + '×' + im.oh + ' · ' + im.status));
     L.push('Audios (' + A.items.length + ', hechos ' + A.items.filter((x) => x.blob).length + '):'); A.items.forEach((it, i) => L.push('  ' + (i + 1) + '. ' + (it.blob ? fmtDur(it.dur) : 'pendiente') + ' · ' + it.text.slice(0, 60)));
+    L.push('Revisión de audios: ' + JSON.stringify(revSummary()) + ' · historial: ' + REV.events.length + ' registros' + (REV.ok ? '' : ' (no se está guardando)'));
     L.push('Registro:'); S.diag.forEach((x) => L.push('  ' + x));
     return L.join('\n');
   }
@@ -1254,10 +1441,10 @@ input[type=number]{max-width:100%}
     mkVoiceOptions(Object.keys(MK_LABELS)); $('mkSpeed').value = String(mk.speed); if ($('mkSpeed').value !== String(mk.speed)) { mk.speed = 0.9; $('mkSpeed').value = '0.9'; }
     try { $('aText').value = localStorage.getItem(TEXT_KEY) || ''; } catch (e) { /* sin textos */ }
     $('foot').textContent = VERSION + '. Todo se procesa en este navegador. La voz para crear audios se descarga de internet la primera vez (Hugging Face y un CDN) y se genera en tu cel. Tus audios hechos y tus textos se guardan en este Chrome; las imágenes no se guardan: si recargas, vuelve a agregarlas (tus originales no se tocan).';
-    renderImages(); await loadCache(); rebuildItems(); applyLocks();
+    renderImages(); await loadCache(); await loadRev(); rebuildItems(); applyLocks();
     storageInfo();
   }
-  if (TEST) window.__ESTUDIO_TEST__ = {checkUpdate, sendToAnimar, envRead, vt, testVoices, vtUse, S, A, mk, ord, hash, mkSplit, zipBlobs, crc32, renderFinal, ordOpen, ordPick, createAudios, rebuildItems, exportImages, exportAudios, diagText, mkEngine, mkTestWav, wavParse};
+  if (TEST) window.__ESTUDIO_TEST__ = {checkUpdate, sendToAnimar, envRead, vt, testVoices, vtUse, S, A, mk, ord, hash, mkSplit, zipBlobs, crc32, renderFinal, ordOpen, ordPick, createAudios, rebuildItems, exportImages, exportAudios, diagText, mkEngine, mkTestWav, wavParse, REV, revOf, setMarca, revSummary, revSnapshot, revCopyText, playAll, loadRev, revPut, rdbRun, problemasDe};
   init();
 })();
 </script>

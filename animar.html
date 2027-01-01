@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="Animar v1.7">
+<meta name="app-version" content="Animar v1.8">
 <meta name="theme-color" content="#101820">
 <link rel="manifest" href="manifest-animar.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-animar-192.png">
@@ -234,12 +234,12 @@ summary{padding:13px 0}
     <p id="bitBackNote" class="note"></p>
     <div id="bitStatus" class="status" role="status" aria-live="polite"></div>
   </section>
-  <footer>Animar v1.7. Todo se procesa en este navegador; no se sube nada. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y los audios cargados viven solo en la memoria de esta página: si Chrome la recarga, vuelve a cargarlos.</footer>
+  <footer>Animar v1.8. Todo se procesa en este navegador; no se sube nada. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y los audios cargados viven solo en la memoria de esta página: si Chrome la recarga, vuelve a cargarlos.</footer>
 </main>
 <script>
 (() => {
   'use strict';
-  const VERSION = 'Animar v1.7';
+  const VERSION = 'Animar v1.8';
   const COUNT = 7, FPS = 30, MAXPIX = 5e6, MAXKEEP = 28;
   const NAMES = ['Gancho', 'Qué es', 'Paso 1', 'Paso 2', 'Paso 3', 'Error', 'Cierre'];
   const ZEND = [108, 104, 105, 105, 105, 106, 100]; // zoom final por imagen (tu guía); todos empiezan en 100 %
@@ -635,7 +635,8 @@ summary{padding:13px 0}
       clearLoaded(); // lo que ya había en pantalla no se mezcla con lo nuevo
       S.envio = {pid: rec.pid || '', time: rec.time || 0, from: rec.from || '', textos: Array.isArray(rec.textos) ? rec.textos.map(String) : [],
         voces: Array.isArray(rec.voces) ? rec.voces.map(String) : [], vels: Array.isArray(rec.vels) ? rec.vels : [],
-        auds: rec.auds.map((x) => ({name: x.name, size: x.blob ? x.blob.size : 0}))};
+        auds: rec.auds.map((x) => ({name: x.name, size: x.blob ? x.blob.size : 0})),
+        rev: rec.rev && rec.rev.v === 1 && Array.isArray(rec.rev.aud) && [rec.rev.bien, rec.rev.problema, rec.rev.pend].every(Number.isFinite) ? rec.rev : null};
       if (Array.isArray(rec.textos) && rec.textos.length === COUNT && rec.textos.every((x) => typeof x === 'string')) { $('subText').value = rec.textos.map((x, i) => (i + 1) + ') ' + x).join('\n\n'); log('Traje de Estudio los 7 textos para subtítulos'); }
       else { $('subText').value = ''; log('Estudio no mandó textos (versión anterior): los subtítulos necesitan que los pegues'); }
       const stamp = rec.time || Date.now();
@@ -1725,7 +1726,7 @@ summary{padding:13px 0}
   }
   const CSV_COLS = [['id', 'id_render'], ['pid', 'id_proyecto'], ['fecha', 'fecha'], ['hora', 'hora'], ['archivo', 'archivo'], ['prueba', 'prueba'], ['n', 'video_n'], ['pareja', 'pareja'], ['tipo', 'tipo_gancho'], ['vigente', 'vigente'],
     ['grupo', 'grupo_animacion'], ['subs', 'subtitulos'], ['dur', 'duracion_s'], ['voz', 'voz'], ['vel', 'velocidad'], ['vEstudio', 'version_estudio'], ['vAnimar', 'version_animar'],
-    ['palabras', 'palabras_gancho'], ['gancho', 'texto_gancho'], ['origen', 'origen'], ['metodo', 'metodo'], ['revision', 'revision'], ['mb', 'mb'], ['reintento', 'reintento'], ['pantalla', 'pantalla_oculta'], ['etapa', 'etapa'], ['subAltura', 'subs_altura'], ['subTamano', 'subs_tamano'], ['palabrasTotal', 'palabras_total'], ['ajustes', 'ajustes'], ['avisos', 'avisos_al_crear'], ['nota', 'nota']];
+    ['palabras', 'palabras_gancho'], ['gancho', 'texto_gancho'], ['origen', 'origen'], ['metodo', 'metodo'], ['revision', 'revision'], ['mb', 'mb'], ['reintento', 'reintento'], ['pantalla', 'pantalla_oculta'], ['etapa', 'etapa'], ['subAltura', 'subs_altura'], ['subTamano', 'subs_tamano'], ['palabrasTotal', 'palabras_total'], ['ajustes', 'ajustes'], ['avisos', 'avisos_al_crear'], ['revAud', 'audios_revision'], ['revProb', 'audios_con_problema'], ['motorVoz', 'motor_voz'], ['nota', 'nota']];
   function csvCell(v) { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
   function bitCsv(rows) {
     const v = bitView(rows);
@@ -1742,7 +1743,7 @@ summary{padding:13px 0}
       const st = el('strong', '', testLabel(r)); info.appendChild(st);
       info.appendChild(document.createTextNode(' · ' + r.fecha.slice(8) + '/' + r.fecha.slice(5, 7) + ' ' + r.hora + ' · grupo ' + r.grupo + ' · ' + (r.subs === 'sí' ? 'con subs' : 'sin subs') + ' · ' + (r.dur == null ? 'sin duración' : r.dur + ' s') + (r.vigente !== 'sí' ? ' · reemplazado' : '')));
       info.appendChild(el('br'));
-      info.appendChild(el('span', 'meta', (r.voz || 'voz sin dato') + (r.vel ? ' ' + r.vel : '') + ' · ' + (r.origen === 'Estudio' ? 'de Estudio' : 'archivos manuales') + (r.revision !== 'ok' ? ' · revisión: ' + r.revision : '') + (r.avisos ? ' · ⚠ con avisos al crearlo' : '') + (r.nota ? ' · ' + r.nota : '')));
+      info.appendChild(el('span', 'meta', (r.voz || 'voz sin dato') + (r.vel ? ' ' + r.vel : '') + ' · ' + (r.origen === 'Estudio' ? 'de Estudio' : 'archivos manuales') + (r.revision !== 'ok' ? ' · revisión: ' + r.revision : '') + (r.revAud ? ' · audios: ' + r.revAud : '') + (r.avisos ? ' · ⚠ con avisos al crearlo' : '') + (r.nota ? ' · ' + r.nota : '')));
       const fx = el('button', 'secondary small', 'Corregir'), dl = el('button', 'danger small', 'Quitar');
       fx.onclick = () => bitFix(r.id); dl.onclick = () => bitRemove(r.id);
       btns.append(fx, dl); row.append(info, btns); box.appendChild(row);
@@ -1771,6 +1772,8 @@ summary{padding:13px 0}
       row.ajustes = sn ? ajustesTexto(sn) : ''; row.avisos = ctx.avisos || '';
       row.palabrasTotal = en ? en.textos.reduce((s, t) => s + (t.trim() ? t.trim().split(/\s+/).length : 0), 0) : null;
       row.textos = en ? en.textos.slice(0, COUNT) : null;
+      const rv = en && en.rev ? en.rev : null;
+      row.revAud = rv ? revTxt(rv) : ''; row.revProb = rv ? revProbTxt(rv) : ''; row.motorVoz = rv ? motoresTxt(rv) : '';
       log('Bitácora, fila: ' + JSON.stringify(row));
       await bitPut([row]);
       bit.rows = bit.rows.filter((x) => x.id !== row.id).concat([row]); bit.ok = true;
@@ -1822,6 +1825,10 @@ summary{padding:13px 0}
   const planTipo = (n) => GAN_SEQ[n - 1] || '';
   const VOZ_NOMBRE = {'es_MX-ald-medium': 'Ald (México)', 'es_MX-claude-high': 'Claude (México)', 'es_ES-davefx-medium': 'Davefx (España)'};
   const vozNombre = (v) => String(v || '').split('+').map((x) => VOZ_NOMBRE[x] || x).join(' + ');
+  const revTxt = (rv) => rv.bien + ' bien · ' + rv.problema + ' problema · ' + rv.pend + ' sin revisar';
+  const TIPO_PROB = {doble: 'doble voz', cortado: 'cortado', ritmo: 'muy rápido o muy lento', raro: 'suena raro', otro: 'otro'};
+  const revProbTxt = (rv) => rv.aud.filter((x) => x && x.e === 'problema').map((x) => x.n + ': ' + (TIPO_PROB[x.t] || 'sin tipo') + (x.nota ? ' (' + x.nota + ')' : '')).join('; ');
+  const motoresTxt = (rv) => uniq(rv.aud.map((x) => (x && x.motor) || 'desconocido')).join(' + ');
   function bitNorm(rows) { // las filas históricas traían 0 en lo que no se sabía: se muestran como «sin dato»
     rows.forEach((r) => { if (r && r.metodo === 'histórico') ['dur', 'palabras', 'mb'].forEach((k) => { if (r[k] === 0) r[k] = null; }); });
     return rows;
@@ -1870,6 +1877,11 @@ summary{padding:13px 0}
       }
     } else info('Todavía no hay referencia de ajustes. Cuando estén como los quieres para toda la prueba, toca «Fijar referencia».');
     if (!en) info('Estos audios no vienen de Estudio (o cambiaste archivos): no podré anotar la voz ni el texto del gancho.');
+    if (en && en.rev) {
+      const pr = en.rev.aud.filter((x) => x && x.e === 'problema').map((x) => x.n);
+      if (pr.length) warn('En Estudio ' + (pr.length === 1 ? 'el audio ' : 'los audios ') + pr.join(', ') + (pr.length === 1 ? ' estaba marcado' : ' estaban marcados') + ' con problema.');
+      else if (en.rev.pend) info('Mandaste ' + en.rev.pend + ' ' + plural(en.rev.pend, 'audio', 'audios') + ' sin revisar desde Estudio.');
+    }
     if (!sel.nota) info('Escribe el tema en «Tema o nota»: sirve para unir este video con tu tabla de Studio.');
     return out;
   }
