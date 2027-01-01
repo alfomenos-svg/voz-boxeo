@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="Animar v1.6">
+<meta name="app-version" content="Animar v1.7">
 <meta name="theme-color" content="#101820">
 <link rel="manifest" href="manifest-animar.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-animar-192.png">
@@ -75,6 +75,7 @@ summary{padding:13px 0}
 #subText:disabled{opacity:.6}
 .updbar{position:sticky;top:0;z-index:20;background:#4a3a12;border:1px solid var(--warn);border-radius:12px;padding:10px 12px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.updbar span{flex:1 1 200px}.updbar[hidden]{display:none}
 .bitsel{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0;background:#15212b}.bitsel input[type=text]{width:100%;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:inherit;min-height:44px}.bitsel .field:last-of-type{margin-bottom:4px}.bitrow{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px;margin:6px 0;background:#15212b}.bitinfo{min-width:0;flex:1;font-size:.9rem;overflow-wrap:anywhere}.bitbtns{display:flex;gap:6px;flex:none}
+.bitav{margin:6px 0;padding:8px 10px;border-radius:9px;font-size:.9rem;overflow-wrap:anywhere}.bitav.warn{background:#4a3a12;border:1px solid var(--warn)}.bitav.ok{background:#173226;border:1px solid #2d6a4a;color:var(--ok)}.bitav.info{background:#15212b;border:1px solid var(--line);color:var(--muted)}
 </style>
 </head>
 <body>
@@ -181,6 +182,9 @@ summary{padding:13px 0}
       </div>
       <div class="field"><label for="bitNota">Tema o nota (opcional)</label><input id="bitNota" type="text" maxlength="80" autocomplete="off" placeholder="Ej.: jab, guardia, error de cadera"></div>
       <p id="bitHint" class="note"></p>
+      <div id="bitAvList" aria-live="polite"></div>
+      <div class="actions"><button id="refSet" class="secondary small">Fijar referencia</button></div>
+      <p id="refInfo" class="note"></p>
     </div>
     <div class="actions">
       <button id="create" disabled>Crear video</button>
@@ -227,14 +231,15 @@ summary{padding:13px 0}
       <button id="bitWipe" class="danger">Borrar bitácora</button>
     </div>
     <input id="bitFile" type="file" accept=".json,application/json" hidden>
+    <p id="bitBackNote" class="note"></p>
     <div id="bitStatus" class="status" role="status" aria-live="polite"></div>
   </section>
-  <footer>Animar v1.6. Todo se procesa en este navegador; no se sube nada. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y los audios cargados viven solo en la memoria de esta página: si Chrome la recarga, vuelve a cargarlos.</footer>
+  <footer>Animar v1.7. Todo se procesa en este navegador; no se sube nada. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y los audios cargados viven solo en la memoria de esta página: si Chrome la recarga, vuelve a cargarlos.</footer>
 </main>
 <script>
 (() => {
   'use strict';
-  const VERSION = 'Animar v1.6';
+  const VERSION = 'Animar v1.7';
   const COUNT = 7, FPS = 30, MAXPIX = 5e6, MAXKEEP = 28;
   const NAMES = ['Gancho', 'Qué es', 'Paso 1', 'Paso 2', 'Paso 3', 'Error', 'Cierre'];
   const ZEND = [108, 104, 105, 105, 105, 106, 100]; // zoom final por imagen (tu guía); todos empiezan en 100 %
@@ -1149,7 +1154,7 @@ summary{padding:13px 0}
     if (p.block.length) setStatus('status2', 'Falta cargar imágenes y audios.');
     else if (subProblem()) setStatus('status2', '⚠ ' + subProblem(), 'warn');
     else setStatus('status2', 'Listo para crear el video.');
-    renderPairs(); renderSpare(); refreshCreate(); refreshCover(); refreshSubUI();
+    renderPairs(); renderSpare(); refreshCreate(); refreshCover(); refreshSubUI(); bitCheckRender();
   }
 
   // ---------- empaquetador MP4 mínimo ----------
@@ -1536,7 +1541,7 @@ summary{padding:13px 0}
     const sp = subProblem(); if (sp) { setStatus('status2', sp, 'warn'); return; }
     S.sub.used = S.sub.on && S.sub.entries.length > 0; log('Subtítulos: ' + (S.sub.used ? 'encendidos (' + S.sub.entries.length + ' frases)' : 'apagados'));
     S.lastHidden = false; S.hiddenAny = false; S.hiddenSeen = false; S.retried = false; S.cancel = false; S.busy = true; applyLocks(); $('result').hidden = true; setProgress(0, 'Empezando…');
-    const bctx = {id: rid(), ts: Date.now(), sel: bitSelRead()}; // se anota al terminar bien, una sola vez
+    const bctx = bitCtx(); // se anota al terminar bien, una sola vez
     const t0 = performance.now();
     const onVisBusy = () => { if (document.hidden) { S.hiddenAny = true; S.hiddenSeen = true; log('Pantalla oculta durante el trabajo'); } else if (navigator.wakeLock) { navigator.wakeLock.request('screen').then((w) => { if (S.busy && !document.hidden) wakeLock = w; else { try { w.release(); } catch (e) { /* nada */ } } }).catch(() => { /* nada */ }); } };
     document.addEventListener('visibilitychange', onVisBusy);
@@ -1681,7 +1686,7 @@ summary{padding:13px 0}
     const s = bitSelRead(), g = s.test === 'GANCHOS20';
     $('bitGanWrap').hidden = !g;
     let h;
-    if (g) h = 'Video ' + s.n + ' de 20 · pareja ' + Math.ceil(s.n / 2) + ' · ' + (s.tipo === 'P' ? 'problema primero' : s.tipo === 'T' ? 'técnica primero' : 'otro gancho') + '. Se guarda con esos datos cuando el video termine.';
+    if (g) h = 'Video ' + s.n + ' de 20 · pareja ' + Math.ceil(s.n / 2) + ' · ' + (s.tipo === 'P' ? 'problema primero' : s.tipo === 'T' ? 'técnica primero' : 'otro gancho') + ' · el plan marca animación ' + planGrupo(s.n) + '. Se guarda con esos datos cuando el video termine.';
     else if (s.test) h = 'Se guarda con la prueba «' + testLabel({prueba: s.test}) + '».';
     else h = 'Sin prueba: igual se guarda una fila de este video.';
     $('bitHint').textContent = h;
@@ -1720,13 +1725,14 @@ summary{padding:13px 0}
   }
   const CSV_COLS = [['id', 'id_render'], ['pid', 'id_proyecto'], ['fecha', 'fecha'], ['hora', 'hora'], ['archivo', 'archivo'], ['prueba', 'prueba'], ['n', 'video_n'], ['pareja', 'pareja'], ['tipo', 'tipo_gancho'], ['vigente', 'vigente'],
     ['grupo', 'grupo_animacion'], ['subs', 'subtitulos'], ['dur', 'duracion_s'], ['voz', 'voz'], ['vel', 'velocidad'], ['vEstudio', 'version_estudio'], ['vAnimar', 'version_animar'],
-    ['palabras', 'palabras_gancho'], ['gancho', 'texto_gancho'], ['origen', 'origen'], ['metodo', 'metodo'], ['revision', 'revision'], ['mb', 'mb'], ['reintento', 'reintento'], ['pantalla', 'pantalla_oculta'], ['nota', 'nota']];
+    ['palabras', 'palabras_gancho'], ['gancho', 'texto_gancho'], ['origen', 'origen'], ['metodo', 'metodo'], ['revision', 'revision'], ['mb', 'mb'], ['reintento', 'reintento'], ['pantalla', 'pantalla_oculta'], ['etapa', 'etapa'], ['subAltura', 'subs_altura'], ['subTamano', 'subs_tamano'], ['palabrasTotal', 'palabras_total'], ['ajustes', 'ajustes'], ['avisos', 'avisos_al_crear'], ['nota', 'nota']];
   function csvCell(v) { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
   function bitCsv(rows) {
     const v = bitView(rows);
     return [CSV_COLS.map((c) => c[1]).join(',')].concat(v.map((r) => CSV_COLS.map((c) => csvCell(r[c[0]])).join(','))).join('\n');
   }
   function bitRender() {
+    try { bitBackNote(); bitCheckRender(); } catch (e) { /* nada */ }
     const box = $('bitList'); box.textContent = '';
     $('bitCount').textContent = bit.rows.length ? '(' + bit.rows.length + ')' : '';
     if (!bit.rows.length) { box.appendChild(el('p', 'note', bit.ok ? 'Todavía no hay filas. Aparece la primera cuando termines un video.' : 'No pude abrir la bitácora en este Chrome.')); return; }
@@ -1734,9 +1740,9 @@ summary{padding:13px 0}
     v.forEach((r) => {
       const row = el('div', 'bitrow'), info = el('div', 'bitinfo'), btns = el('div', 'bitbtns');
       const st = el('strong', '', testLabel(r)); info.appendChild(st);
-      info.appendChild(document.createTextNode(' · ' + r.fecha.slice(8) + '/' + r.fecha.slice(5, 7) + ' ' + r.hora + ' · grupo ' + r.grupo + ' · ' + (r.subs === 'sí' ? 'con subs' : 'sin subs') + ' · ' + r.dur + ' s' + (r.vigente !== 'sí' ? ' · reemplazado' : '')));
+      info.appendChild(document.createTextNode(' · ' + r.fecha.slice(8) + '/' + r.fecha.slice(5, 7) + ' ' + r.hora + ' · grupo ' + r.grupo + ' · ' + (r.subs === 'sí' ? 'con subs' : 'sin subs') + ' · ' + (r.dur == null ? 'sin duración' : r.dur + ' s') + (r.vigente !== 'sí' ? ' · reemplazado' : '')));
       info.appendChild(el('br'));
-      info.appendChild(el('span', 'meta', (r.voz || 'voz sin dato') + (r.vel ? ' ' + r.vel : '') + ' · ' + (r.origen === 'Estudio' ? 'de Estudio' : 'archivos manuales') + (r.revision !== 'ok' ? ' · revisión: ' + r.revision : '') + (r.nota ? ' · ' + r.nota : '')));
+      info.appendChild(el('span', 'meta', (r.voz || 'voz sin dato') + (r.vel ? ' ' + r.vel : '') + ' · ' + (r.origen === 'Estudio' ? 'de Estudio' : 'archivos manuales') + (r.revision !== 'ok' ? ' · revisión: ' + r.revision : '') + (r.avisos ? ' · ⚠ con avisos al crearlo' : '') + (r.nota ? ' · ' + r.nota : '')));
       const fx = el('button', 'secondary small', 'Corregir'), dl = el('button', 'danger small', 'Quitar');
       fx.onclick = () => bitFix(r.id); dl.onclick = () => bitRemove(r.id);
       btns.append(fx, dl); row.append(info, btns); box.appendChild(row);
@@ -1744,7 +1750,7 @@ summary{padding:13px 0}
     if (bit.rows.length > 8) box.appendChild(el('p', 'note', 'Se ven las 8 más nuevas; la tabla copiada y el respaldo llevan todas.'));
   }
   async function bitLoad() {
-    try { bit.rows = (await bitAll()) || []; bit.ok = true; }
+    try { bit.rows = bitNorm((await bitAll()) || []); bit.ok = true; }
     catch (e) { bit.ok = false; bit.rows = []; log('Bitácora: ' + errText(e)); setStatus('bitStatus', '⚠ Este Chrome no me deja abrir la bitácora (' + errText(e) + ').', 'warn'); }
     bitRender();
   }
@@ -1760,6 +1766,11 @@ summary{padding:13px 0}
         origen: en ? 'Estudio' : 'archivos manuales', metodo: res.method, revision: res.check ? (res.check.ok ? 'ok' : 'no pudo') : 'sin revisar',
         mb: +(res.blob.size / 1048576).toFixed(1), reintento: S.retried ? 'sí' : 'no', pantalla: S.hiddenAny ? 'sí' : 'no', nota: sel.nota
       };
+      const sn = ctx.snap;
+      row.etapa = ctx.etapa; row.subAltura = sn && sn.subs ? sn.subAltura : null; row.subTamano = sn && sn.subs ? sn.subTamano : null;
+      row.ajustes = sn ? ajustesTexto(sn) : ''; row.avisos = ctx.avisos || '';
+      row.palabrasTotal = en ? en.textos.reduce((s, t) => s + (t.trim() ? t.trim().split(/\s+/).length : 0), 0) : null;
+      row.textos = en ? en.textos.slice(0, COUNT) : null;
       log('Bitácora, fila: ' + JSON.stringify(row));
       await bitPut([row]);
       bit.rows = bit.rows.filter((x) => x.id !== row.id).concat([row]); bit.ok = true;
@@ -1792,7 +1803,7 @@ summary{padding:13px 0}
       catch (e2) { return false; }
     }
   }
-  function bitBackupObj() { return {app: 'animar-bitacora', v: 1, exportado: new Date().toISOString(), version: VERSION, filas: bit.rows}; }
+  function bitBackupObj() { return {app: 'animar-bitacora', v: 1, exportado: new Date().toISOString(), version: VERSION, ref: loadRef(), filas: bit.rows}; }
   function bitMerge(obj, existing) { // junta un respaldo sin repetir ni pisar lo que ya hay
     const out = {add: [], dup: 0, bad: 0};
     if (!obj || obj.app !== 'animar-bitacora' || !Array.isArray(obj.filas)) { out.fail = 'Ese archivo no es un respaldo de esta bitácora.'; return out; }
@@ -1804,6 +1815,107 @@ summary{padding:13px 0}
     });
     return out;
   }
+
+  // ---------- plan de los 20 videos, referencia de ajustes y avisos ----------
+  const REF_KEY = 'animar_bit_ref_v1', BACKUP_KEY = 'animar_bit_backup_v1';
+  const planGrupo = (n) => (n % 2 ? 'B' : 'A'); // según tu lista: videos impares con animación B, pares con A
+  const planTipo = (n) => GAN_SEQ[n - 1] || '';
+  const VOZ_NOMBRE = {'es_MX-ald-medium': 'Ald (México)', 'es_MX-claude-high': 'Claude (México)', 'es_ES-davefx-medium': 'Davefx (España)'};
+  const vozNombre = (v) => String(v || '').split('+').map((x) => VOZ_NOMBRE[x] || x).join(' + ');
+  function bitNorm(rows) { // las filas históricas traían 0 en lo que no se sabía: se muestran como «sin dato»
+    rows.forEach((r) => { if (r && r.metodo === 'histórico') ['dur', 'palabras', 'mb'].forEach((k) => { if (r[k] === 0) r[k] = null; }); });
+    return rows;
+  }
+  function labOf(id) { const e = $(id); return e && e.selectedOptions && e.selectedOptions[0] ? e.selectedOptions[0].textContent.trim() : ''; }
+  function snapSettings() { // lo que cambia cómo sale el video: se lee de las casillas, sin tocar nada
+    const val = (id) => { const e = $(id); return e ? String(e.value).replace(',', '.').trim() : ''; };
+    const nz = (id) => { const v = parseFloat(val(id)); return Number.isFinite(v) ? v : null; };
+    const chk = document.querySelector('input[name=group]:checked'), g = chk ? chk.value : '';
+    return {grupo: g, subs: !!$('subOn').checked, subAltura: nz('subPos'), subTamano: nz('subSize'),
+      pausa: nz('gap'), pausaFinal: nz('tail'), zoom: ZE_IDS.map((id) => nz(id)), kf: g === 'B' ? [nz('z0'), nz('z1'), nz('z2')] : null,
+      lab: {res: labOf('res'), bitrate: labOf('bitrate'), metodo: labOf('method'), fit: labOf('fit'), curva: labOf('curve')}};
+  }
+  function ajustesTexto(s) {
+    return ['subs ' + (s.subs ? 'sí ' + s.subAltura + '/' + s.subTamano : 'no'), s.lab.res, s.lab.bitrate, 'zoom ' + s.zoom.join('-'), s.kf ? 'kf ' + s.kf.join('-') : '', 'curva ' + s.lab.curva, 'pausas ' + s.pausa + '/' + s.pausaFinal, 'método ' + s.lab.metodo].filter(Boolean).join(' · ');
+  }
+  function loadRef() { try { const o = JSON.parse(localStorage.getItem(REF_KEY) || 'null'); return o && typeof o.etapa === 'number' && o.snap && o.snap.lab ? o : null; } catch (e) { return null; } }
+  function saveRef(o) { try { localStorage.setItem(REF_KEY, JSON.stringify(o)); return true; } catch (e) { return false; } }
+  function refDiffs(ref, now) { // qué ajustes ya no coinciden con la referencia
+    const a = ref.snap, out = [], same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    const cmp = (label, x, y, unit) => { if (!same(x, y)) out.push(label + ': referencia ' + (Array.isArray(x) ? x.join('-') : x) + (unit || '') + ', ahora ' + (Array.isArray(y) ? y.join('-') : y) + (unit || '') + '.'); };
+    if (a.subs !== now.subs) out.push('Subtítulos: referencia ' + (a.subs ? 'sí' : 'no') + ', ahora ' + (now.subs ? 'sí' : 'no') + '.');
+    else if (a.subs) { cmp('Altura de subtítulos', a.subAltura, now.subAltura, ' %'); cmp('Tamaño de subtítulos', a.subTamano, now.subTamano, ' %'); }
+    cmp('Tamaño del video', a.lab.res, now.lab.res); cmp('Calidad', a.lab.bitrate, now.lab.bitrate); cmp('Método', a.lab.metodo, now.lab.metodo);
+    cmp('Curva del zoom', a.lab.curva, now.lab.curva); cmp('Pausa entre audios', a.pausa, now.pausa, ' s'); cmp('Pausa al final', a.pausaFinal, now.pausaFinal, ' s');
+    cmp('Zoom final de las 7 imágenes', a.zoom, now.zoom, ' %');
+    if (a.kf && now.kf) cmp('Fotogramas clave de la imagen 4', a.kf, now.kf, ' %');
+    return out;
+  }
+  function bitChecks() { // lista de {k: 'warn' | 'info', t}; nunca bloquea nada
+    const out = [], warn = (t) => out.push({k: 'warn', t}), info = (t) => out.push({k: 'info', t});
+    const sel = bitSelRead(), snap = snapSettings(), ref = loadRef(), en = envMatches() ? S.envio : null;
+    if (sel.test !== 'GANCHOS20') return out;
+    const n = sel.n, rows = bitView(bit.rows).filter((r) => r.prueba === 'GANCHOS20' && r.n);
+    const mine = rows.filter((r) => r.n === n), mx = rows.reduce((m, r) => Math.max(m, r.n), 0);
+    if (mine.length) { const r = mine[mine.length - 1]; warn('El video ' + n + ' ya tiene fila (' + r.fecha.slice(8) + '/' + r.fecha.slice(5, 7) + ' ' + r.hora + '). Si lo creas otra vez, la fila nueva lo reemplaza.'); }
+    else if (n > mx + 1) { const miss = []; for (let i = mx + 1; i < n; i++) miss.push(i); warn('Te saltas ' + (miss.length === 1 ? 'el video ' : 'los videos ') + miss.join(', ') + ' (todavía sin fila).'); }
+    if (sel.tipo !== planTipo(n)) warn('El plan marca ' + planTipo(n) + ' para el video ' + n + ' y tienes ' + (sel.tipo || '—') + '.');
+    if (snap.grupo !== planGrupo(n)) warn('El plan marca animación ' + planGrupo(n) + ' para el video ' + n + ' y tienes la ' + snap.grupo + '.');
+    if (ref) {
+      refDiffs(ref, snap).forEach(warn);
+      if (en && ref.voz) {
+        const v = uniq(en.voces).join('+'), s = uniq(en.vels.map(String)).join('+');
+        if (v && v !== ref.voz) warn('Voz: referencia ' + vozNombre(ref.voz) + ', ahora ' + vozNombre(v) + '.');
+        if (s && ref.vel && s !== ref.vel) warn('Velocidad de la voz: referencia ' + ref.vel + ', ahora ' + s + '.');
+      }
+    } else info('Todavía no hay referencia de ajustes. Cuando estén como los quieres para toda la prueba, toca «Fijar referencia».');
+    if (!en) info('Estos audios no vienen de Estudio (o cambiaste archivos): no podré anotar la voz ni el texto del gancho.');
+    if (!sel.nota) info('Escribe el tema en «Tema o nota»: sirve para unir este video con tu tabla de Studio.');
+    return out;
+  }
+  function bitCheckRender() {
+    const box = $('bitAvList'); if (!box) return;
+    try {
+      const list = bitChecks(), ref = loadRef(), sel = bitSelRead(); box.textContent = '';
+      if (sel.test !== 'GANCHOS20') box.appendChild(el('div', 'bitav info', 'Los avisos revisan la prueba de ganchos. Con otra prueba o sin prueba no se comprueba nada.'));
+      else {
+        if (!list.some((x) => x.k === 'warn')) box.appendChild(el('div', 'bitav ok', '✔ Todo coincide con el plan' + (ref ? ' y con la referencia (etapa ' + ref.etapa + ').' : '.')));
+        list.forEach((x) => box.appendChild(el('div', 'bitav ' + x.k, (x.k === 'warn' ? '⚠ ' : '') + x.t)));
+      }
+      $('refInfo').textContent = ref ? 'Referencia · etapa ' + ref.etapa + (ref.etapa > 1 ? ' (motivo: ' + ref.motivo + ')' : '') + ': ' + ajustesTexto(ref.snap) + (ref.voz ? ' · voz ' + vozNombre(ref.voz) + ' ' + ref.vel : '') : '';
+    } catch (e) { log('Avisos: ' + errText(e)); }
+  }
+  function bitCtx() { // se toma al tocar «Crear video»; si algo falla, el video se crea igual
+    const c = {id: rid(), ts: Date.now(), sel: {test: '', n: 0, tipo: '', nota: ''}, snap: null, avisos: '', etapa: null};
+    try {
+      c.sel = bitSelRead(); c.snap = snapSettings(); const ref = loadRef(); c.etapa = ref ? ref.etapa : null;
+      c.avisos = bitChecks().filter((x) => x.k === 'warn').map((x) => x.t).join(' | ').slice(0, 500);
+    } catch (e) { log('Bitácora, ajustes: ' + errText(e)); }
+    return c;
+  }
+  function bitBackNote() {
+    const e = $('bitBackNote'); if (!e) return;
+    let b = null; try { b = JSON.parse(localStorage.getItem(BACKUP_KEY) || 'null'); } catch (x) { b = null; }
+    if (!bit.rows.length) { e.textContent = ''; return; }
+    if (!b || !b.ts) { e.textContent = '⚠ Todavía no has guardado un respaldo desde esta versión. Toca «Guardar respaldo».'; return; }
+    const nuevos = Math.max(0, bit.rows.length - (b.n || 0)), hace = agoText(b.ts);
+    e.textContent = 'Último respaldo: ' + hace + (nuevos ? '; desde entonces se anotaron ' + nuevos + ' ' + plural(nuevos, 'fila', 'filas') + '.' : '.') + (nuevos >= 3 ? ' ⚠ Guarda otro respaldo.' : '');
+  }
+  $('refSet').onclick = () => {
+    const prev = loadRef(), en = envMatches() ? S.envio : null, snap = snapSettings();
+    const txt = (prev ? 'Ya hay una referencia (etapa ' + prev.etapa + '). Cambiarla a mitad de la prueba hace que los videos de antes y de después ya no sean directamente comparables.\n\n' : '') + '¿Fijar tus ajustes de ahora como referencia' + (prev ? ' de la etapa ' + (prev.etapa + 1) : '') + '?\n\n' + ajustesTexto(snap);
+    if (!confirm(txt)) return;
+    let motivo = 'Configuración inicial';
+    if (prev) { const m = prompt('¿Por qué cambias la referencia? (queda anotado)', ''); if (m === null) return; motivo = m.trim().slice(0, 100) || 'sin motivo'; }
+    const ref = {etapa: prev ? prev.etapa + 1 : 1, motivo, ts: Date.now(), snap, voz: en ? uniq(en.voces).join('+') : '', vel: en ? uniq(en.vels.map(String)).join('+') : ''};
+    if (saveRef(ref)) { setStatus('bitStatus', '✔ Referencia fijada (etapa ' + ref.etapa + ').' + (ref.voz ? '' : ' No anoté la voz porque estos audios no vienen de Estudio.'), 'good'); log('Referencia fijada: ' + JSON.stringify(ref)); }
+    else setStatus('bitStatus', '⚠ No pude guardar la referencia en este Chrome.', 'warn');
+    bitCheckRender();
+  };
+  ['bitTest', 'bitN', 'bitTipo', 'bitNota', 'subOn', 'subPos', 'subSize', 'res', 'bitrate', 'method', 'fit', 'curve', 'gap', 'tail', 'z0', 'z1', 'z2'].concat(ZE_IDS).forEach((id) => {
+    const e = $(id); if (e) { e.addEventListener('change', bitCheckRender); e.addEventListener('input', bitCheckRender); }
+  });
+  document.querySelectorAll('input[name=group]').forEach((r) => { r.addEventListener('change', bitCheckRender); });
   $('bitCopy').onclick = async () => {
     if (!bit.rows.length) { setStatus('bitStatus', 'Todavía no hay filas que copiar.', 'warn'); return; }
     const ok = await copyText(bitCsv(bit.rows));
@@ -1815,6 +1927,7 @@ summary{padding:13px 0}
     const url = URL.createObjectURL(new Blob([JSON.stringify(bitBackupObj(), null, 1)], {type: 'application/json'}));
     const l = document.createElement('a'); l.href = url; l.download = name; document.body.appendChild(l); l.click(); l.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
+    try { localStorage.setItem(BACKUP_KEY, JSON.stringify({ts: Date.now(), n: bit.rows.length})); } catch (e) { /* nada */ } bitBackNote();
     setStatus('bitStatus', 'Pedí guardar «' + name + '» (' + bit.rows.length + ' ' + plural(bit.rows.length, 'fila', 'filas') + '). Revisa en Descargas que esté.', 'good');
   };
   $('bitRestore').onclick = () => $('bitFile').click();
@@ -1823,9 +1936,10 @@ summary{padding:13px 0}
     try {
       const obj = JSON.parse(await f.text()), m = bitMerge(obj, bit.rows);
       if (m.fail) { setStatus('bitStatus', '⚠ ' + m.fail, 'warn'); return; }
-      if (m.add.length) { await bitPut(m.add); bit.rows = bit.rows.concat(m.add); }
+      if (m.add.length) { await bitPut(m.add); bit.rows = bitNorm(bit.rows.concat(m.add)); }
+      let refMsg = ''; if (obj.ref && typeof obj.ref.etapa === 'number' && obj.ref.snap && !loadRef() && saveRef(obj.ref)) refMsg = ' Recuperé también tu referencia de ajustes (etapa ' + obj.ref.etapa + ').';
       bitRender();
-      setStatus('bitStatus', '✔ Agregué ' + m.add.length + ' ' + plural(m.add.length, 'fila', 'filas') + ' nueva' + (m.add.length === 1 ? '' : 's') + '; ' + m.dup + ' ya estaban' + (m.bad ? '; ' + m.bad + ' no se pudieron leer' : '') + '.', 'good');
+      setStatus('bitStatus', '✔ Agregué ' + m.add.length + ' ' + plural(m.add.length, 'fila', 'filas') + ' nueva' + (m.add.length === 1 ? '' : 's') + '; ' + m.dup + ' ya estaban' + (m.bad ? '; ' + m.bad + ' no se pudieron leer' : '') + '.' + refMsg, 'good');
     } catch (e) { setStatus('bitStatus', '⚠ No pude restaurar: ' + errText(e), 'error'); log('Bitácora restaurar: ' + errText(e)); }
   };
   $('bitWipe').onclick = async () => {
@@ -1941,7 +2055,7 @@ summary{padding:13px 0}
   $('covShare').hidden = !coverShareOk();
   refreshEnv();
   if (new URLSearchParams(location.search).get('desde') === 'estudio') loadEnvio();
-  if (TEST) window.__ANIMAR_TEST__ = {bitSaveRow, bitAll, bitPut, bitCsv, bitMerge, bitView, bitRender, bitSelRead, bitSelNext, bitLoad, envMatches, rid, checkUpdate, bit, splitPhrases, parseSubTexts, syl, voiceInfo, alignPhrases, computeSubs, subAt, drawSubText, drawSubs, subProblem, refreshSubUI, coverCanvas, coverBlob, refreshCover, loadEnvio, refreshEnv, envRead, clearLoaded, S, placeBatch, numOf, keyOf, kindOf, computeTimeline, zoomAt, imageAt, drawFrame, buildMp4, readSettings, readZip, problems, assignManual, afterChange, diagText, makeImage, makeAudio};
+  if (TEST) window.__ANIMAR_TEST__ = {bitChecks, bitCheckRender, bitCtx, snapSettings, ajustesTexto, loadRef, saveRef, planGrupo, planTipo, bitSaveRow, bitAll, bitPut, bitCsv, bitMerge, bitView, bitRender, bitSelRead, bitSelNext, bitLoad, envMatches, rid, checkUpdate, bit, splitPhrases, parseSubTexts, syl, voiceInfo, alignPhrases, computeSubs, subAt, drawSubText, drawSubs, subProblem, refreshSubUI, coverCanvas, coverBlob, refreshCover, loadEnvio, refreshEnv, envRead, clearLoaded, S, placeBatch, numOf, keyOf, kindOf, computeTimeline, zoomAt, imageAt, drawFrame, buildMp4, readSettings, readZip, problems, assignManual, afterChange, diagText, makeImage, makeAudio};
 })();
 </script>
 </body>
