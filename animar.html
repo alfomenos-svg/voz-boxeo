@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="Animar v1.8">
+<meta name="app-version" content="Animar v1.9">
 <meta name="theme-color" content="#101820">
 <link rel="manifest" href="manifest-animar.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-animar-192.png">
@@ -76,12 +76,18 @@ summary{padding:13px 0}
 .updbar{position:sticky;top:0;z-index:20;background:#4a3a12;border:1px solid var(--warn);border-radius:12px;padding:10px 12px;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.updbar span{flex:1 1 200px}.updbar[hidden]{display:none}
 .bitsel{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0;background:#15212b}.bitsel input[type=text]{width:100%;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:inherit;min-height:44px}.bitsel .field:last-of-type{margin-bottom:4px}.bitrow{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px;margin:6px 0;background:#15212b}.bitinfo{min-width:0;flex:1;font-size:.9rem;overflow-wrap:anywhere}.bitbtns{display:flex;gap:6px;flex:none}
 .bitav{margin:6px 0;padding:8px 10px;border-radius:9px;font-size:.9rem;overflow-wrap:anywhere}.bitav.warn{background:#4a3a12;border:1px solid var(--warn)}.bitav.ok{background:#173226;border:1px solid #2d6a4a;color:var(--ok)}.bitav.info{background:#15212b;border:1px solid var(--line);color:var(--muted)}
+.resrow{border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0;background:#15212b;overflow-wrap:anywhere}.resrow.toca{border-color:var(--warn)}.resrow .actions{margin-top:8px}
+.resedit{border:1px solid var(--line);border-radius:10px;padding:10px;margin:10px 0;background:#15212b}.resedit .field:last-of-type{margin-bottom:4px}.resedit input[type=text],.resedit input[type=datetime-local]{width:100%;background:#111b24;color:var(--text);border:1px solid #506272;border-radius:9px;padding:10px;font:inherit;min-height:44px}
+#resTop a{color:var(--accent);font-weight:700}#resTop[hidden]{display:none}
+#resEditTitle{display:block;margin-bottom:10px}#resNow{margin-bottom:12px}
+#secRes summary{cursor:pointer;font-weight:700;margin:8px 0;min-height:44px;display:flex;align-items:center}#secRes h3{font-size:1rem;margin:14px 0 4px}
 </style>
 </head>
 <body>
 <main>
   <div id="updBar" class="updbar" role="status" hidden><span id="updTxt"></span><button id="updGo" class="small">Actualizar</button><button id="updLater" class="secondary small">Después</button></div>
   <h1>Animar</h1>
+  <p id="resTop" class="bitav warn" hidden><span id="resTopTxt"></span> <a href="#secRes">Ir a resultados</a></p>
   <p class="sub">Pon tus 7 imágenes y tus 7 audios (los que baja tu app «Imágenes 9:16 y audios»). La página los empareja por el número del nombre (imagen_03 con audio_03), te enseña los pares y arma el video vertical 1080×1920 a 30 fps con el zoom de tu guía. Todo pasa en tu cel; no se sube nada.</p>
 
   <section class="panel">
@@ -234,12 +240,34 @@ summary{padding:13px 0}
     <p id="bitBackNote" class="note"></p>
     <div id="bitStatus" class="status" role="status" aria-live="polite"></div>
   </section>
-  <footer>Animar v1.8. Todo se procesa en este navegador; no se sube nada. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y los audios cargados viven solo en la memoria de esta página: si Chrome la recarga, vuelve a cargarlos.</footer>
+  <section class="panel" id="secRes">
+    <h2>7. Resultados de la prueba <span id="resCount" class="count"></span></h2>
+    <p class="note">Aquí anotas cuándo publicaste cada video de la prueba de ganchos y, a los 7 días, el dato «Se quedaron para mirar» que muestra YouTube Studio. Al final sirve para comparar el gancho P contra el T. Vive en este Chrome; no se sube nada.</p>
+    <div id="resSum" class="note"></div>
+    <div id="resList"></div>
+    <div id="resEdit" class="resedit" hidden>
+      <strong id="resEditTitle"></strong>
+      <div class="field"><label for="resPub">Publicado el (fecha y hora)</label><input id="resPub" type="datetime-local"></div>
+      <div class="actions"><button id="resNow" class="secondary small">Lo publiqué ahora</button></div>
+      <div class="field"><label for="resPct">Se quedaron para mirar (%)</label><input id="resPct" type="text" inputmode="decimal" autocomplete="off" placeholder="Ej.: 43.5 (vacío si aún no lo mides)"></div>
+      <div class="field"><label for="resViews">Vistas (opcional)</label><input id="resViews" type="text" inputmode="numeric" autocomplete="off" placeholder="Ej.: 850"></div>
+      <div class="field"><label for="resNota">Nota (opcional)</label><input id="resNota" type="text" maxlength="80" autocomplete="off" placeholder="Ej.: lo medí un día tarde"></div>
+      <div class="actions"><button id="resSave">Guardar</button><button id="resCancel" class="secondary">Cancelar</button><button id="resDelOne" class="danger">Quitar este registro</button></div>
+    </div>
+    <div id="resCmp"></div>
+    <div class="actions">
+      <button id="resCopy" class="secondary">Copiar resultados (CSV)</button>
+      <button id="resWipe" class="danger">Borrar mediciones</button>
+    </div>
+    <p class="note">«Guardar respaldo» de la bitácora también guarda estas mediciones. «Borrar bitácora» no las borra.</p>
+    <div id="resStatus" class="status" role="status" aria-live="polite"></div>
+  </section>
+  <footer>Animar v1.9. Todo se procesa en este navegador; no se sube nada. El MP4 directo usa WebCodecs (H.264 + AAC, o Opus si tu cel no tiene AAC) y un empaquetador propio; si tu Chrome no lo permite, graba en tiempo real. Las imágenes y los audios cargados viven solo en la memoria de esta página: si Chrome la recarga, vuelve a cargarlos.</footer>
 </main>
 <script>
 (() => {
   'use strict';
-  const VERSION = 'Animar v1.8';
+  const VERSION = 'Animar v1.9';
   const COUNT = 7, FPS = 30, MAXPIX = 5e6, MAXKEEP = 28;
   const NAMES = ['Gancho', 'Qué es', 'Paso 1', 'Paso 2', 'Paso 3', 'Error', 'Cierre'];
   const ZEND = [108, 104, 105, 105, 105, 106, 100]; // zoom final por imagen (tu guía); todos empiezan en 100 %
@@ -1734,6 +1762,7 @@ summary{padding:13px 0}
   }
   function bitRender() {
     try { bitBackNote(); bitCheckRender(); } catch (e) { /* nada */ }
+    try { resRender(); } catch (e) { /* nada */ }
     const box = $('bitList'); box.textContent = '';
     $('bitCount').textContent = bit.rows.length ? '(' + bit.rows.length + ')' : '';
     if (!bit.rows.length) { box.appendChild(el('p', 'note', bit.ok ? 'Todavía no hay filas. Aparece la primera cuando termines un video.' : 'No pude abrir la bitácora en este Chrome.')); return; }
@@ -1806,7 +1835,7 @@ summary{padding:13px 0}
       catch (e2) { return false; }
     }
   }
-  function bitBackupObj() { return {app: 'animar-bitacora', v: 1, exportado: new Date().toISOString(), version: VERSION, ref: loadRef(), filas: bit.rows}; }
+  function bitBackupObj() { return {app: 'animar-bitacora', v: 1, exportado: new Date().toISOString(), version: VERSION, ref: loadRef(), filas: bit.rows, resultados: RES.rows}; }
   function bitMerge(obj, existing) { // junta un respaldo sin repetir ni pisar lo que ya hay
     const out = {add: [], dup: 0, bad: 0};
     if (!obj || obj.app !== 'animar-bitacora' || !Array.isArray(obj.filas)) { out.fail = 'Ese archivo no es un respaldo de esta bitácora.'; return out; }
@@ -1934,13 +1963,13 @@ summary{padding:13px 0}
     setStatus('bitStatus', ok ? '✔ Copié ' + bit.rows.length + ' ' + plural(bit.rows.length, 'fila', 'filas') + ' en formato CSV. Pégalas en el chat o en una hoja de cálculo.' : '⚠ No pude copiar. Prueba otra vez o usa «Guardar respaldo».', ok ? 'good' : 'warn');
   };
   $('bitBackup').onclick = () => {
-    if (!bit.rows.length) { setStatus('bitStatus', 'Todavía no hay filas que guardar.', 'warn'); return; }
+    if (!bit.rows.length && !RES.rows.length) { setStatus('bitStatus', 'Todavía no hay filas que guardar.', 'warn'); return; }
     const d = new Date(), name = 'bitacora_animar_' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '_' + pad2(d.getHours()) + pad2(d.getMinutes()) + pad2(d.getSeconds()) + '.json';
     const url = URL.createObjectURL(new Blob([JSON.stringify(bitBackupObj(), null, 1)], {type: 'application/json'}));
     const l = document.createElement('a'); l.href = url; l.download = name; document.body.appendChild(l); l.click(); l.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
     try { localStorage.setItem(BACKUP_KEY, JSON.stringify({ts: Date.now(), n: bit.rows.length})); } catch (e) { /* nada */ } bitBackNote();
-    setStatus('bitStatus', 'Pedí guardar «' + name + '» (' + bit.rows.length + ' ' + plural(bit.rows.length, 'fila', 'filas') + '). Revisa en Descargas que esté.', 'good');
+    setStatus('bitStatus', 'Pedí guardar «' + name + '» (' + bit.rows.length + ' ' + plural(bit.rows.length, 'fila', 'filas') + (RES.rows.length ? ' y ' + RES.rows.length + ' ' + plural(RES.rows.length, 'medición', 'mediciones') : '') + '). Revisa en Descargas que esté.', 'good');
   };
   $('bitRestore').onclick = () => $('bitFile').click();
   $('bitFile').onchange = async (ev) => {
@@ -1950,8 +1979,14 @@ summary{padding:13px 0}
       if (m.fail) { setStatus('bitStatus', '⚠ ' + m.fail, 'warn'); return; }
       if (m.add.length) { await bitPut(m.add); bit.rows = bitNorm(bit.rows.concat(m.add)); }
       let refMsg = ''; if (obj.ref && typeof obj.ref.etapa === 'number' && obj.ref.snap && !loadRef() && saveRef(obj.ref)) refMsg = ' Recuperé también tu referencia de ajustes (etapa ' + obj.ref.etapa + ').';
+      let resMsg = '';
+      if (Array.isArray(obj.resultados)) {
+        const rm = resMerge(obj.resultados, RES.rows);
+        if (rm.add.length) { await rsPut(rm.add); RES.rows = RES.rows.concat(rm.add); }
+        if (rm.add.length || rm.dup || rm.bad) resMsg = ' Mediciones: ' + rm.add.length + ' ' + plural(rm.add.length, 'nueva', 'nuevas') + ', ' + rm.dup + ' ya estaban' + (rm.bad ? ', ' + rm.bad + ' no se pudieron leer' : '') + '.';
+      }
       bitRender();
-      setStatus('bitStatus', '✔ Agregué ' + m.add.length + ' ' + plural(m.add.length, 'fila', 'filas') + ' nueva' + (m.add.length === 1 ? '' : 's') + '; ' + m.dup + ' ya estaban' + (m.bad ? '; ' + m.bad + ' no se pudieron leer' : '') + '.' + refMsg, 'good');
+      setStatus('bitStatus', '✔ Agregué ' + m.add.length + ' ' + plural(m.add.length, 'fila', 'filas') + ' nueva' + (m.add.length === 1 ? '' : 's') + '; ' + m.dup + ' ya estaban' + (m.bad ? '; ' + m.bad + ' no se pudieron leer' : '') + '.' + refMsg + resMsg, 'good');
     } catch (e) { setStatus('bitStatus', '⚠ No pude restaurar: ' + errText(e), 'error'); log('Bitácora restaurar: ' + errText(e)); }
   };
   $('bitWipe').onclick = async () => {
@@ -1960,6 +1995,266 @@ summary{padding:13px 0}
     try { await bitClear(); bit.rows = []; bitRender(); setStatus('bitStatus', 'Bitácora vacía.', 'good'); log('Bitácora borrada por el usuario'); }
     catch (e) { setStatus('bitStatus', '⚠ No pude borrarla: ' + errText(e), 'error'); log('Bitácora borrar: ' + errText(e)); }
   };
+
+  // ---------- resultados de la prueba (v1.9) ----------
+  // Van aparte de la bitácora: otra base de datos, un registro por video (GANCHOS20:n). Nunca toca las filas de la bitácora.
+  const RES_DB = 'animar_resultados_v1', RES_STORE = 'res', RES_DAYS = 7, DAY_MS = 86400000;
+  const RES = {rows: [], ok: true, edit: 0, openMed: false};
+  const nowMs = () => ((TEST && typeof window.__NOW_MS__ === 'number') ? window.__NOW_MS__ : Date.now());
+  function rsOpen() {
+    return new Promise((res, rej) => {
+      if (!('indexedDB' in window)) { rej(new Error('Este navegador no tiene almacenamiento local.')); return; }
+      let dead = false, timer = null;
+      const fail = (e) => { if (dead) return; dead = true; clearTimeout(timer); rej(e); };
+      let r;
+      try { r = indexedDB.open(RES_DB, 1); } catch (e) { rej(e); return; }
+      timer = setTimeout(() => fail(new Error('el almacenamiento tardó demasiado')), 8000);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(RES_STORE)) r.result.createObjectStore(RES_STORE, {keyPath: 'k'}); };
+      r.onsuccess = () => { clearTimeout(timer); if (dead) { try { r.result.close(); } catch (e) { /* nada */ } return; } dead = true; res(r.result); };
+      r.onerror = () => fail(r.error || new Error('No pude abrir el almacenamiento.'));
+      r.onblocked = () => fail(new Error('almacenamiento bloqueado'));
+    });
+  }
+  async function rsRun(mode, fn) {
+    const db = await rsOpen();
+    try {
+      return await new Promise((res, rej) => {
+        const tx = db.transaction(RES_STORE, mode); let out;
+        try { out = fn(tx.objectStore(RES_STORE)); } catch (e) { rej(e); return; }
+        tx.oncomplete = () => res(out && 'result' in out ? out.result : undefined);
+        tx.onerror = () => rej(tx.error || new Error('No pude guardar las mediciones.'));
+        tx.onabort = () => rej(tx.error || new Error('guardado cancelado'));
+      });
+    } finally { try { db.close(); } catch (e) { /* nada */ } }
+  }
+  const rsAll = () => rsRun('readonly', (st) => st.getAll());
+  const rsPut = (rows) => rsRun('readwrite', (st) => { rows.forEach((r) => st.put(r)); });
+  const rsDel = (k) => rsRun('readwrite', (st) => { st.delete(k); });
+  const rsClear = () => rsRun('readwrite', (st) => { st.clear(); });
+  function resClean(r) { // deja un registro válido o null (lo que venga de un respaldo no se cree a ciegas)
+    if (!r || typeof r !== 'object' || r.prueba !== 'GANCHOS20' || !Number.isInteger(r.n) || r.n < 1 || r.n > 20 || !Number.isFinite(r.pub)) return null;
+    const hayPct = r.pct !== null && r.pct !== undefined, hayV = r.vistas !== null && r.vistas !== undefined;
+    if (hayPct && !(typeof r.pct === 'number' && Number.isFinite(r.pct) && r.pct >= 0 && r.pct <= 100)) return null;
+    if (hayV && !(typeof r.vistas === 'number' && Number.isFinite(r.vistas) && r.vistas >= 0)) return null;
+    const pct = hayPct ? r.pct : null, vistas = hayV ? Math.round(r.vistas) : null;
+    if (pct !== null && !Number.isFinite(r.medido)) return null; // un resultado sin la hora en que se consultó no sirve
+    return {k: 'GANCHOS20:' + r.n, prueba: 'GANCHOS20', n: r.n, pub: r.pub, pct, vistas, medido: pct !== null ? r.medido : null,
+      nota: String(r.nota || '').replace(/\s+/g, ' ').trim().slice(0, 80), upd: Number.isFinite(r.upd) ? r.upd : r.pub};
+  }
+  const resVenc = (r) => r.pub + RES_DAYS * DAY_MS;
+  function resEstado(r, now) { // espera | toca | vencido (sin medir) — atiempo | tardia | temprana (ya medido)
+    const v = resVenc(r);
+    if (r.pct === null) return now < v ? 'espera' : (now - v < DAY_MS ? 'toca' : 'vencido');
+    return r.medido < v ? 'temprana' : (r.medido - v <= DAY_MS ? 'atiempo' : 'tardia');
+  }
+  function fmtDT(ms) { const d = new Date(ms); return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function fmtDTfull(ms) { const d = new Date(ms); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  const toLocalInput = (ms) => fmtDTfull(ms).replace(' ', 'T');
+  function durTxt(ms) {
+    const m = Math.max(0, Math.round(ms / 60000));
+    if (m < 60) return m + ' min';
+    const h = Math.floor(m / 60); if (h < 48) return h + ' h';
+    const d = Math.floor(h / 24), hh = h % 24; return d + ' d' + (hh ? ' ' + hh + ' h' : '');
+  }
+  function resItems() { // un elemento por video de la prueba que ya tiene fila vigente en la bitácora o algún registro de resultados
+    const rows = bitView(bit.rows).filter((r) => r.prueba === 'GANCHOS20' && r.n && r.vigente === 'sí');
+    const by = new Map(); rows.forEach((r) => by.set(r.n, r));
+    const rs = new Map(RES.rows.map((r) => [r.n, r]));
+    const ns = Array.from(new Set(Array.from(by.keys()).concat(Array.from(rs.keys())))).filter((n) => n >= 1 && n <= 20).sort((x, y) => x - y);
+    const now = nowMs();
+    return ns.map((n) => {
+      const b = by.get(n) || null, r = rs.get(n) || null;
+      const tipo = b && ['P', 'T', 'O'].includes(b.tipo) ? b.tipo : planTipo(n);
+      const grupo = b && (b.grupo === 'A' || b.grupo === 'B') ? b.grupo : planGrupo(n);
+      return {n, pareja: Math.ceil(n / 2), tipo, grupo, rec: r, hayFila: !!b, estado: r ? resEstado(r, now) : 'sinfecha'};
+    });
+  }
+  const median = (arr) => { if (!arr.length) return null; const s = arr.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const r1 = (x) => Math.round(x * 10) / 10;
+  const sgn = (x) => (x > 0 ? '+' : '') + r1(x);
+  function resStats(items) {
+    const ok = items.filter((i) => i.rec && i.rec.pct !== null && i.estado !== 'temprana');
+    const comp = (key, x, y) => { // compara los videos con valor x contra los de valor y, dentro de cada pareja
+      const vx = ok.filter((i) => i[key] === x).map((i) => i.rec.pct), vy = ok.filter((i) => i[key] === y).map((i) => i.rec.pct);
+      const difs = [];
+      for (let p = 1; p <= 10; p++) {
+        const a1 = ok.find((i) => i.pareja === p && i[key] === x), b1 = ok.find((i) => i.pareja === p && i[key] === y);
+        if (a1 && b1) difs.push(a1.rec.pct - b1.rec.pct);
+      }
+      const eps = 1e-9;
+      return {x, y, nx: vx.length, ny: vy.length, mx: median(vx), my: median(vy), pares: difs.length, medDif: median(difs),
+        gx: difs.filter((d) => d > eps).length, gy: difs.filter((d) => d < -eps).length, emp: difs.filter((d) => Math.abs(d) <= eps).length};
+    };
+    return {medidos: ok.length, tardias: ok.filter((i) => i.estado === 'tardia').length, tempranas: items.filter((i) => i.estado === 'temprana').length,
+      gan: comp('tipo', 'P', 'T'), ani: comp('grupo', 'B', 'A')};
+  }
+  function resTend(c) {
+    if (c.pares < 1) return 'Todavía no hay una pareja completa para comparar.';
+    const dir = c.gx > c.gy ? 1 : (c.gy > c.gx ? -1 : 0), md = c.medDif > 0 ? 1 : (c.medDif < 0 ? -1 : 0), n = c.gx + c.gy + c.emp;
+    if (dir !== 0 && dir === md) return 'Tendencia observada: ' + (dir > 0 ? c.x : c.y) + ' mayor en ' + Math.max(c.gx, c.gy) + ' de ' + n + ' ' + plural(n, 'pareja', 'parejas') + '.' + (c.pares < 5 ? ' Todavía son pocas parejas.' : '');
+    return 'Sin patrón claro por ahora.';
+  }
+  function resLine(i) {
+    const r = i.rec, now = nowMs();
+    if (!r) return i.hayFila ? 'Falta anotar cuándo lo publicaste.' : '';
+    const v = resVenc(r);
+    if (i.estado === 'espera') return 'Publicado ' + fmtDT(r.pub) + ' · se mide el ' + fmtDT(v) + ' (faltan ' + durTxt(v - now) + ').';
+    if (i.estado === 'toca') return 'Ya cumplió 7 días (' + fmtDT(v) + '). Toca medirlo.';
+    if (i.estado === 'vencido') return 'Venció hace ' + durTxt(now - v) + '. Anótalo igual: quedará como «tardía».';
+    return '✔ ' + r.pct + ' %' + (r.vistas !== null ? ' · ' + r.vistas + ' vistas' : '') + ' · ' + ({atiempo: 'a tiempo', tardia: 'tardía', temprana: 'temprana (no cuenta)'})[i.estado] + ' · medido ' + fmtDT(r.medido) + (r.nota ? ' · ' + r.nota : '');
+  }
+  const RES_COLS = ['prueba', 'video_n', 'pareja', 'tipo_gancho', 'animacion', 'publicado', 'vence', 'medido', 'calidad_medicion', 'se_quedaron_pct', 'vistas', 'nota'];
+  function resCsv(items) {
+    const q = {atiempo: 'a tiempo', tardia: 'tardía', temprana: 'temprana'};
+    const L = [RES_COLS.join(',')];
+    items.filter((i) => i.rec).forEach((i) => {
+      const r = i.rec;
+      L.push([r.prueba, i.n, i.pareja, i.tipo, i.grupo, fmtDTfull(r.pub), fmtDTfull(resVenc(r)), r.medido ? fmtDTfull(r.medido) : '', q[i.estado] || '', r.pct === null ? '' : r.pct, r.vistas === null ? '' : r.vistas, r.nota].map(csvCell).join(','));
+    });
+    return L.join('\n');
+  }
+  function resMerge(list, existing) { // junta lo de un respaldo sin repetir ni pisar lo que ya hay
+    const out = {add: [], dup: 0, bad: 0};
+    if (!Array.isArray(list)) return out;
+    const have = new Set(existing.map((r) => r.k));
+    list.forEach((x) => {
+      const r = resClean(x); if (!r) { out.bad++; return; }
+      if (have.has(r.k)) { out.dup++; return; }
+      have.add(r.k); out.add.push(r);
+    });
+    return out;
+  }
+  function resGroup(box, title, arr) {
+    if (!arr.length) return;
+    if (title) box.appendChild(el('h3', '', title));
+    arr.forEach((i) => {
+      const row = el('div', 'resrow' + (i.estado === 'toca' || i.estado === 'vencido' ? ' toca' : '')), info = el('div', 'bitinfo');
+      info.appendChild(el('strong', '', 'Video ' + i.n + ' · gancho ' + i.tipo + ' · animación ' + i.grupo + ' · pareja ' + i.pareja));
+      info.appendChild(el('br')); info.appendChild(el('span', 'meta', resLine(i)));
+      const primary = i.estado === 'toca' || i.estado === 'vencido' || i.estado === 'sinfecha';
+      const b = el('button', 'small' + (primary ? '' : ' secondary'), i.estado === 'sinfecha' ? 'Anotar publicación' : (i.estado === 'toca' || i.estado === 'vencido' ? 'Anotar resultado' : 'Corregir'));
+      b.onclick = () => resOpenEdit(i.n);
+      const ac = el('div', 'actions'); ac.appendChild(b);
+      row.append(info, ac); box.appendChild(row);
+    });
+  }
+  function resCmpRender(items) {
+    const box = $('resCmp'); box.textContent = '';
+    const s = resStats(items);
+    if (!s.medidos) { box.appendChild(el('p', 'note', 'Cuando anotes la primera medición, aquí aparece la comparación.')); return; }
+    const add = (cls, t) => box.appendChild(el('div', 'bitav ' + cls, t));
+    box.appendChild(el('h3', '', 'Comparación'));
+    add('info', 'Medidos: ' + s.medidos + ' de 20' + (s.tardias ? ' (' + s.tardias + ' ' + plural(s.tardias, 'tardía', 'tardías') + ')' : '') + (s.tempranas ? ' · ' + s.tempranas + ' ' + plural(s.tempranas, 'temprana', 'tempranas') + ', no cuentan' : '') + '.');
+    const show = (c, titulo, nombreX, nombreY) => {
+      const num = (v) => (v === null ? 'sin datos' : r1(v) + ' %');
+      add('info', titulo + ': mediana ' + nombreX + ' ' + num(c.mx) + ' (' + c.nx + ' ' + plural(c.nx, 'video', 'videos') + ') · mediana ' + nombreY + ' ' + num(c.my) + ' (' + c.ny + ' ' + plural(c.ny, 'video', 'videos') + ').' +
+        (c.pares ? ' Parejas completas: ' + c.pares + '. Diferencia ' + c.x + ' menos ' + c.y + ' por pareja, mediana ' + sgn(c.medDif) + ' puntos. ' + c.x + ' ganó ' + c.gx + ', ' + c.y + ' ganó ' + c.gy + ', empates ' + c.emp + '.' : ''));
+      add('info', resTend(c));
+    };
+    show(s.gan, 'Gancho', 'P', 'T');
+    add('warn', 'Es exploratorio: con 10 parejas no se puede decir que un gancho sea mejor que el otro.');
+    show(s.ani, 'Animación', 'B', 'A');
+    add('warn', 'En este plan B siempre va primero en la pareja y A después. Si una sale mejor, no se sabe si fue la animación o el orden de publicación.');
+  }
+  function resRender() {
+    const list = $('resList'); if (!list) return;
+    list.textContent = '';
+    const items = resItems(), now = nowMs();
+    const porMedir = items.filter((i) => i.estado === 'toca' || i.estado === 'vencido');
+    $('resCount').textContent = porMedir.length ? '(' + porMedir.length + ' por medir)' : '';
+    $('resTop').hidden = !porMedir.length;
+    if (porMedir.length) $('resTopTxt').textContent = 'Hay ' + porMedir.length + ' ' + plural(porMedir.length, 'video', 'videos') + ' de la prueba por medir (ya ' + plural(porMedir.length, 'cumplió', 'cumplieron') + ' 7 días).';
+    const esperando = items.filter((i) => i.estado === 'espera'), sinFecha = items.filter((i) => i.estado === 'sinfecha'), hechos = items.filter((i) => ['atiempo', 'tardia', 'temprana'].includes(i.estado));
+    $('resSum').textContent = (items.length ? 'Medidos: ' + hechos.length + ' · por medir ya: ' + porMedir.length + ' · esperando los 7 días: ' + esperando.length + ' · sin fecha de publicación: ' + sinFecha.length + '.' : '') + (RES.ok ? '' : ' ⚠ Este Chrome no está guardando las mediciones: lo que anotes sirve mientras no cierres la página. Copia el CSV para no perderlo.');
+    if (!items.length) list.appendChild(el('p', 'note', 'Todavía no hay videos de la prueba. Aparecen cuando creas un video con la prueba «Ganchos (20 videos)».'));
+    const venc = (i) => resVenc(i.rec);
+    resGroup(list, 'Por medir ahora', porMedir.sort((x, y) => venc(x) - venc(y)));
+    resGroup(list, 'Esperando los 7 días', esperando.sort((x, y) => venc(x) - venc(y)));
+    resGroup(list, 'Sin fecha de publicación', sinFecha);
+    if (hechos.length) {
+      const d = document.createElement('details'); d.open = RES.openMed;
+      d.appendChild(el('summary', '', 'Ya medidos (' + hechos.length + ')'));
+      d.addEventListener('toggle', () => { RES.openMed = d.open; });
+      resGroup(d, '', hechos);
+      list.appendChild(d);
+    }
+    resCmpRender(items);
+  }
+  async function resLoad() {
+    try { RES.rows = ((await rsAll()) || []).map(resClean).filter(Boolean); RES.ok = true; }
+    catch (e) { RES.ok = false; RES.rows = []; log('Resultados: ' + errText(e)); }
+    resRender();
+  }
+  function resOpenEdit(n) {
+    const i = resItems().find((x) => x.n === n); if (!i) return;
+    RES.edit = n; const r = i.rec;
+    $('resEditTitle').textContent = 'Video ' + n + ' · gancho ' + i.tipo + ' · animación ' + i.grupo;
+    $('resPub').value = r ? toLocalInput(r.pub) : '';
+    $('resPct').value = r && r.pct !== null ? String(r.pct) : '';
+    $('resViews').value = r && r.vistas !== null ? String(r.vistas) : '';
+    $('resNota').value = r ? r.nota : '';
+    $('resDelOne').hidden = !r;
+    setStatus('resStatus', '', '');
+    $('resEdit').hidden = false;
+    try { $('resEdit').scrollIntoView({block: 'center'}); } catch (e) { /* nada */ }
+  }
+  function resCloseEdit() { RES.edit = 0; $('resEdit').hidden = true; }
+  async function resSave() {
+    const n = RES.edit; if (!n) return;
+    const st = (m, c) => setStatus('resStatus', m, c), now = nowMs();
+    const prev = RES.rows.find((r) => r.n === n) || null;
+    const pub = $('resPub').value ? new Date($('resPub').value).getTime() : NaN;
+    if (!Number.isFinite(pub)) { st('⚠ Falta la fecha y la hora en que publicaste el video. Si lo acabas de publicar, toca «Lo publiqué ahora».', 'warn'); return; }
+    if (pub > now + 5 * 60000) { st('⚠ La fecha de publicación no puede ser futura.', 'warn'); return; }
+    const pctS = $('resPct').value.replace(/\s+/g, '').replace('%', '').replace(',', '.');
+    let pct = null;
+    if (pctS !== '') {
+      if (!/^\d{1,3}(\.\d{1,2})?$/.test(pctS) || parseFloat(pctS) > 100) { st('⚠ El porcentaje debe ser un número entre 0 y 100, por ejemplo 43.5.', 'warn'); return; }
+      pct = parseFloat(pctS);
+    }
+    const vS = $('resViews').value.replace(/[\s,]/g, '');
+    let vistas = null;
+    if (vS !== '') { if (!/^\d{1,9}$/.test(vS)) { st('⚠ Las vistas deben ser un número entero, por ejemplo 850.', 'warn'); return; } vistas = parseInt(vS, 10); }
+    const nota = $('resNota').value.replace(/\s+/g, ' ').trim().slice(0, 80);
+    let medido = null;
+    if (pct !== null) {
+      const igual = prev && prev.pct === pct && prev.medido;
+      medido = igual ? prev.medido : now;
+      const v = pub + RES_DAYS * DAY_MS;
+      if (!igual && now < v && !confirm('Este video todavía no cumple 7 días (faltan ' + durTxt(v - now) + ').\n\nSi anotas el resultado ahora se guarda como «temprana» y no cuenta en la comparación. ¿Guardarlo así?')) return;
+    }
+    const rec = {k: 'GANCHOS20:' + n, prueba: 'GANCHOS20', n, pub, pct, vistas, medido, nota, upd: now};
+    let guardado = true;
+    try { await rsPut([rec]); }
+    catch (e) { guardado = false; RES.ok = false; log('Resultados guardar: ' + errText(e)); }
+    RES.rows = RES.rows.filter((r) => r.n !== n).concat([rec]);
+    resCloseEdit(); resRender();
+    const it = resItems().find((x) => x.n === n);
+    if (!guardado) { st('⚠ Lo anoté solo en esta página: este Chrome no deja guardarlo (' + (pct === null ? 'publicación del video ' + n : 'video ' + n + ', ' + pct + ' %') + '). No cierres la página y copia el CSV.', 'warn'); return; }
+    st(pct === null ? '✔ Anoté la publicación del video ' + n + '. Se mide el ' + fmtDT(resVenc(rec)) + '.' : '✔ Guardé el video ' + n + ': se quedaron ' + pct + ' % (' + ({atiempo: 'a tiempo', tardia: 'tardía', temprana: 'temprana, no cuenta'})[it ? it.estado : 'atiempo'] + ').', 'good');
+  }
+  $('resSave').onclick = () => resSave();
+  $('resCancel').onclick = () => resCloseEdit();
+  $('resNow').onclick = () => { $('resPub').value = toLocalInput(nowMs()); };
+  $('resDelOne').onclick = async () => {
+    const n = RES.edit; if (!n) return;
+    if (!confirm('¿Quitar el registro del video ' + n + ' (fecha de publicación y resultado)? No borra el video ni su fila de la bitácora.')) return;
+    try { await rsDel('GANCHOS20:' + n); RES.rows = RES.rows.filter((r) => r.n !== n); resCloseEdit(); resRender(); setStatus('resStatus', 'Quité el registro del video ' + n + '.', 'good'); }
+    catch (e) { setStatus('resStatus', '⚠ No pude quitarlo: ' + errText(e), 'error'); log('Resultados quitar: ' + errText(e)); }
+  };
+  $('resCopy').onclick = async () => {
+    const items = resItems();
+    if (!items.some((i) => i.rec)) { setStatus('resStatus', 'Todavía no hay nada que copiar.', 'warn'); return; }
+    const ok = await copyText(resCsv(items));
+    setStatus('resStatus', ok ? '✔ Copié los resultados en formato CSV. Pégalos en el chat o en una hoja de cálculo.' : '⚠ No pude copiar. Prueba otra vez o usa «Guardar respaldo».', ok ? 'good' : 'warn');
+  };
+  $('resWipe').onclick = async () => {
+    if (!RES.rows.length) { setStatus('resStatus', 'No hay mediciones que borrar.', 'warn'); return; }
+    if (!confirm('¿Borrar las ' + RES.rows.length + ' mediciones (fechas de publicación y resultados)? No se puede deshacer y no toca la bitácora. Si dudas, toca Cancelar y primero usa «Guardar respaldo».')) return;
+    try { await rsClear(); RES.rows = []; resCloseEdit(); resRender(); setStatus('resStatus', 'Mediciones borradas.', 'good'); log('Mediciones borradas por el usuario'); }
+    catch (e) { setStatus('resStatus', '⚠ No pude borrarlas: ' + errText(e), 'error'); log('Resultados borrar: ' + errText(e)); }
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { try { resRender(); } catch (e) { /* nada */ } } });
 
   // ---------- aviso de versión nueva ----------
   function verNum(s) { const m = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(String(s || '')); return m ? [+m[1], +m[2], +(m[3] || 0)] : null; }
@@ -2045,7 +2340,7 @@ summary{padding:13px 0}
 
   // ---------- arranque ----------
   storageInfo();
-  bitInitSel(); bitLoad();
+  bitInitSel(); bitLoad(); resLoad();
   $('covSel').onchange = () => { S.cover = parseInt($('covSel').value, 10) || 0; refreshCover(); };
   $('covDl').onclick = () => coverDownload();
   $('covShare').onclick = () => coverShare();
@@ -2067,7 +2362,7 @@ summary{padding:13px 0}
   $('covShare').hidden = !coverShareOk();
   refreshEnv();
   if (new URLSearchParams(location.search).get('desde') === 'estudio') loadEnvio();
-  if (TEST) window.__ANIMAR_TEST__ = {bitChecks, bitCheckRender, bitCtx, snapSettings, ajustesTexto, loadRef, saveRef, planGrupo, planTipo, bitSaveRow, bitAll, bitPut, bitCsv, bitMerge, bitView, bitRender, bitSelRead, bitSelNext, bitLoad, envMatches, rid, checkUpdate, bit, splitPhrases, parseSubTexts, syl, voiceInfo, alignPhrases, computeSubs, subAt, drawSubText, drawSubs, subProblem, refreshSubUI, coverCanvas, coverBlob, refreshCover, loadEnvio, refreshEnv, envRead, clearLoaded, S, placeBatch, numOf, keyOf, kindOf, computeTimeline, zoomAt, imageAt, drawFrame, buildMp4, readSettings, readZip, problems, assignManual, afterChange, diagText, makeImage, makeAudio};
+  if (TEST) window.__ANIMAR_TEST__ = {bitChecks, bitCheckRender, bitCtx, snapSettings, ajustesTexto, loadRef, saveRef, planGrupo, planTipo, bitSaveRow, bitAll, bitPut, bitCsv, bitMerge, bitView, bitRender, bitSelRead, bitSelNext, bitLoad, envMatches, rid, checkUpdate, bit, splitPhrases, parseSubTexts, syl, voiceInfo, alignPhrases, computeSubs, subAt, drawSubText, drawSubs, subProblem, refreshSubUI, coverCanvas, coverBlob, refreshCover, loadEnvio, refreshEnv, envRead, clearLoaded, S, placeBatch, numOf, keyOf, kindOf, computeTimeline, zoomAt, imageAt, drawFrame, buildMp4, readSettings, readZip, problems, assignManual, afterChange, diagText, makeImage, makeAudio, RES, rsAll, rsPut, rsClear, resClean, resEstado, resItems, resStats, resCsv, resRender, resLoad, resMerge, resOpenEdit, resSave, nowMs};
 })();
 </script>
 </body>
